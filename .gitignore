@@ -1,0 +1,12 @@
+# build products
+/build/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# third-party documents are kept locally and listed in docs/references/README.md, not committed
+/docs/references/**/*.pdf
+/docs/references/web/*
+!/docs/references/web/.gitkeep
