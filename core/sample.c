@@ -132,6 +132,27 @@ void m6_warmup(double ms, unsigned cpus[M6_MAX_CPUS]) {
     }
 }
 
+// Runs the kernel for ms milliseconds without timing it (why: m6_warm_ms) and returns how long it took. When the thread has been on
+// another tier, where the data goes into another cache, the time is counted anew; but a thread that hardly gets to the wanted
+// tier gives up after three times the wanted time.
+static double warm_up(const struct m6_test *t, const struct m6_args *args, double ms, enum m6_tier tier, const struct m6_tiermap *map) {
+    const uint64_t need = (uint64_t)(ms * 1e6), begin = m6_now_ns(), latest = begin + 3 * need;
+    uint64_t now = begin, end = begin + need;
+    for (uint64_t iters = 1; now < end;) {
+        const uint64_t start = now;
+        m6_call(t->fn, iters, args->a, args->b);
+        now = m6_now_ns();
+        if (now - start < 100000) iters *= 2;  // calls of about 0.1 ms
+        if (!on_tier(map, m6_current_cpu(), tier)) end = now + need < latest ? now + need : latest;
+    }
+    return (double)(now - begin) * 1e-6;
+}
+
+// After a run off the tier: brings the data back into the caches of this tier, as far as 10 ms go.
+static void bring_back(const struct m6_test *t, const struct m6_args *args, enum m6_tier tier, const struct m6_tiermap *map) {
+    warm_up(t, args, fmin(m6_warm_ms(), 10), tier, map);
+}
+
 // Is this run fit to be a sample? If not, the reason is counted.
 static int valid_run(const struct counted *c, const struct m6_config *cfg, int *off_tier, int *disturbed) {
     if (!c->ok || !c->on_tier) {
@@ -209,7 +230,7 @@ void m6_counters_selfcheck(enum m6_tier tier, const struct m6_config *cfg, struc
 }
 
 static void measure_counters(const struct m6_test *t, const struct m6_args *args, enum m6_tier tier,
-                             const struct m6_config *cfg, struct m6_result *out) {
+                             const struct m6_tiermap *map, const struct m6_config *cfg, struct m6_result *out) {
     double ops = (double)out->iters * (double)t->ops_per_iter;
     double ns[M6_MAX_SAMPLES], ghz[M6_MAX_SAMPLES], sys[M6_MAX_SAMPLES], off[M6_MAX_SAMPLES];
     double ref[M6_MAX_SAMPLES];  // the reference chain just before each valid sample, if that run was fit to be used
@@ -220,7 +241,11 @@ static void measure_counters(const struct m6_test *t, const struct m6_args *args
         out->attempts++;
         double r = reference_run(tier, cfg, NULL);
         struct counted c = counted_run(t->fn, out->iters, args->a, args->b, tier);
-        if (!valid_run(&c, cfg, &out->rejected_tier, &out->rejected_disturbed)) continue;
+        const int before = out->rejected_tier;
+        if (!valid_run(&c, cfg, &out->rejected_tier, &out->rejected_disturbed)) {
+            if (out->rejected_tier > before) bring_back(t, args, tier, map);
+            continue;
+        }
         if (isfinite(r)) ref[nref++] = r;
         int i = out->n++;
         out->raw[i] = c.user_cycles / ops;
@@ -258,6 +283,7 @@ static void measure_refchain(const struct m6_test *t, const struct m6_args *args
         struct timed r2 = timed_run(m6_ref_chain, it_r, NULL, NULL, tier, map);
         if (!(r1.on_tier && k.on_tier && r2.on_tier)) {
             out->rejected_tier++;
+            bring_back(t, args, tier, map);
             continue;
         }
         double c1 = r1.ns / ops_r, c2 = r2.ns / ops_r;
@@ -311,14 +337,16 @@ static const char *judge(const struct m6_result *r, const struct m6_config *cfg)
 
 void m6_measure(const struct m6_test *t, const struct m6_args *args, enum m6_tier tier,
                 const struct m6_tiermap *map, const struct m6_config *cfg, struct m6_result *out) {
+    const double warm_ms = warm_up(t, args, m6_warm_ms(), tier, map);
     for (int round = 1;; round++) {
         memset(out, 0, sizeof *out);
         out->rounds = round;
+        out->warm_ms = warm_ms;
         out->ns_per_op = out->freq_ghz = out->run_ms = out->instr_per_iter = NAN;
         out->system_share = out->offcpu_share = out->ref_cycles_per_add = NAN;
         out->power_w = out->energy_pj_per_op = out->energy_ghz = NAN;
         out->iters = m6_tune(t->fn, args->a, args->b, cfg->run_ms * 1e6, tier, map);
-        if (cfg->backend == M6_BACKEND_COUNTERS) measure_counters(t, args, tier, cfg, out);
+        if (cfg->backend == M6_BACKEND_COUNTERS) measure_counters(t, args, tier, map, cfg, out);
         else measure_refchain(t, args, tier, map, cfg, out);
         if (out->n > 0) out->cycles_per_op = m6_stats_of(out->raw, out->n);
         out->status = judge(out, cfg);

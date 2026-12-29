@@ -46,14 +46,28 @@ def bytes_label(v):
     return f"{v:g}"
 
 
-def spread_labels(ends, gap=14):
-    """Moves labels apart vertically: [(y, ...)] -> list of label positions in the same order."""
-    order = sorted(range(len(ends)), key=lambda i: ends[i])
+def height_at(points, x):
+    """Where a line through the points (sorted by x) is at x, None beside its ends."""
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        if x1 <= x <= x2 and x1 < x2:
+            return y1 + (x - x1) / (x2 - x1) * (y2 - y1)
+    return None
+
+
+def place_labels(paths, names, clear=11, gap=14):
+    """Heights of the labels at the ends of the lines: as near to the end as other lines and labels allow."""
     placed = {}
-    last = -1e9
-    for i in order:
-        last = placed[i] = max(ends[i], last + gap)
-    return [placed[i] for i in range(len(ends))]
+    for key in sorted(paths, key=lambda k: paths[k][-1][1]):
+        ex, ey = paths[key][-1]
+        width = 25 + 7 * len(names[key])
+        taken = [y for y, (x, w) in placed.values() if x < ex + width and ex < x + w]
+        lines = [h for other, points in paths.items() if other != key for i in range(9)
+                 if (h := height_at(points, ex + 10 + i / 8 * (width - 10))) is not None]
+        steps = [d for k in range(40) for d in (2 * k, -2 * k)]
+        ly = next((ey + d for d in steps if all(abs(ey + d - y) >= gap for y in taken)
+                   and all(abs(ey + d - h) >= clear for h in lines)), ey)
+        placed[key] = (ly, (ex, width))
+    return {key: ly for key, (ly, _) in placed.items()}
 
 
 def panel(left, top, width, height, title, series, x, y, x_ticks, y_ticks, x_format, y_format, x_title, y_title):
@@ -66,7 +80,7 @@ def panel(left, top, width, height, title, series, x, y, x_ticks, y_ticks, x_for
         out.append(text(ax.at(v), top + height + 16, x_format(v), 11, anchor="middle"))
     out.append(line(left, top + height, left + width, top + height, "#bdbdbd"))
     out.append(text(left + width / 2, top + height + 34, x_title, 11, anchor="middle"))
-    ends = []
+    paths = {}
     for key, points in series:
         points = sorted(points)
         d = " ".join(f"{'M' if i == 0 else 'L'}{ax.at(px):.1f},{ay.at(py):.1f}" for i, (px, py, _) in enumerate(points))
@@ -74,8 +88,9 @@ def panel(left, top, width, height, title, series, x, y, x_ticks, y_ticks, x_for
         for px, py, solid in points:
             out.append(f'<circle cx="{ax.at(px):.1f}" cy="{ay.at(py):.1f}" r="{3.5 if solid else 3}" '
                        f'fill="{COLORS[key] if solid else SURFACE}" stroke="{SURFACE if solid else COLORS[key]}" stroke-width="1.5"/>')
-        ends.append((key, ax.at(points[-1][0]), ay.at(points[-1][1])))
-    for (key, ex, ey), ly in zip(ends, spread_labels([e[2] for e in ends])):
+        paths[key] = [(ax.at(px), ay.at(py)) for px, py, _ in points]
+    for key, ly in place_labels(paths, NAMES).items():
+        ex, ey = paths[key][-1]
         if abs(ly - ey) > 3:
             out.append(line(ex + 5, ey, ex + 12, ly, MUTED))
         out += [f'<circle cx="{ex + 17:.1f}" cy="{ly:.1f}" r="4" fill="{COLORS[key]}"/>', text(ex + 25, ly + 4, NAMES[key], 12, INK)]
@@ -189,14 +204,19 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     runs, single, teams = load(sys.argv[2:])
     # The clock of the Efficiency cores, and with it every time and bandwidth, depends on how the test got there.
-    modes = sorted({r["e_mode"] for r in runs if r["tier"] == "E"})
-    note = f" (Efficiency cores: {' and '.join(modes)} mode)" if modes else ""
+    mode_of = {r["run_id"]: r["e_mode"] for r in runs if r["tier"] == "E"}
+
+    def note(results, prefix):
+        modes = sorted({mode_of[r["run_id"]] for key, c in results.items() if key[0].startswith(prefix) and key[1] == "E" for r in c.records})
+        return f" (Efficiency cores: {' and '.join(modes)} mode)" if modes else ""
+
+    read, outer = "memory.stream.load_128m", "incore.sme.fmopa_d_ch_8"
     figures = {
-        "latency": latency(single, note), "bandwidth": bandwidth(single, note), "window": windows(single), "model": comparison(),
-        "scaling-memory": scaling(teams, "memory.stream.load_128m", "Reading memory with several threads", "GB/s", 1,
-                                  range(0, 201, 50), note),
-        "scaling-sme": scaling(teams, "incore.sme.fmopa_d_ch_8", "Double-precision outer products with several threads", "GFLOP/s", 128,
-                               range(0, 801, 200), note),
+        "latency": latency(single, note(single, "memory.latency.random_")),
+        "bandwidth": bandwidth(single, note(single, "memory.stream.")), "window": windows(single), "model": comparison(),
+        "scaling-memory": scaling(teams, read, "Reading memory with several threads", "GB/s", 1, range(0, 201, 50), note(teams, read)),
+        "scaling-sme": scaling(teams, outer, "Double-precision outer products with several threads", "GFLOP/s", 128,
+                               range(0, 801, 200), note(teams, outer)),
     }
     for name, svg in figures.items():
         if svg:

@@ -11,6 +11,7 @@ number is given all the same, marked as doubtful, and the parameter stays uncorr
 import json
 import math
 import pathlib
+import re
 import statistics
 import sys
 
@@ -19,6 +20,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 from results import load  # noqa: E402
 
 TIERS = "SPE"
+PER_ENTRY = 7  # instructions in an entry of the reorder buffer
 
 
 class Missing(Exception):
@@ -82,12 +84,12 @@ def knee(curve):
 
 
 def held(r, kind, chain):
-    """How many fillers of this kind the core holds in flight, according to one of the two methods: the median of the
-    jumps found in each invocation; doubtful if these are more than 10% apart."""
+    """How many fillers of this kind the core holds in flight, according to one of the methods (chain: the long operation,
+    a regular expression): the median of the jumps found in each invocation; doubtful if these are more than 10% apart."""
     prefix = f"{W}{kind}_{chain}_"
-    found = []
+    points, found = re.compile(re.escape(W + kind) + f"_{chain}_(\\d+)"), []
     for values in r.by_invocation.values():
-        curve = {int(test[len(prefix):]): v for test, v in values.items() if test.startswith(prefix)}
+        curve = {int(m[1]): v for test, v in values.items() if (m := points.fullmatch(test))}
         if len(curve) >= 8:
             found.append(knee(dict(sorted(curve.items()))))
     where = [n for n in found if n is not None]
@@ -159,14 +161,18 @@ PARAMETERS = {
         ("vector", lambda r: r.cycles(F + "fmul_v_lat")), ("scalar", lambda r: r.cycles(F + "fmul_d_lat"))]),
     "latency_fma": ("cycles", "FMA chain through the accumulator", 0.05, [
         ("vector, 1 accumulator", lambda r: r.cycles(F + "fmla_v_ch_1")), ("scalar", lambda r: r.cycles(F + "fmadd_d_a_lat"))]),
-    "window": ("instr", "instructions in flight in the best of three mixtures: a lower bound for the reorder buffer", 0.15, [
+    # An entry takes up to seven instructions; a load or a store begins a new one (incore/window.gen.py). A load queue of the same
+    # size would explain the first way as well, but not the second.
+    "reorder_buffer": ("entries", "entries of the reorder buffer", 0.1, [
+        ("groups of a load and six nops, one entry each", lambda r: held(r, "load_6_nops", r"div\d+") / PER_ENTRY),
+        ("groups of a load and seven nops, two entries each", lambda r: held(r, "load_7_nops", r"div\d+") / 4)]),
+    "window": ("instr", "instructions in flight in the best of three mixtures: a lower bound", 0.15, [
         ("behind late loads", lambda r: max(held(r, f"mixed{i}", "late") for i in (1, 2, 3))),
         ("behind cache misses", lambda r: max(held(r, f"mixed{i}", "miss") for i in (1, 2, 3)))]),
     "int_registers": ("entries", "integer results in flight", 0.15, capacity("int")),
     "vector_registers": ("entries", "vector results in flight", 0.15, capacity("fp")),
-    "load_queue": ("entries", "loads in flight", 0.15, capacity("load")),
-    "loads_behind_fp": ("entries", "loads in flight while the oldest unfinished operation is not a load", 0.15, [
-        ("behind divisions", lambda r: held(r, "load", "div"))]),
+    # on S and P as many as the reorder buffer has entries, so that their load queue may be larger
+    "load_queue": ("entries", "loads in flight behind an unfinished load", 0.15, capacity("load")),
     "store_queue": ("entries", "stores in flight", 0.15, capacity("store")),
     "flag_registers": ("entries", "results of compares in flight", 0.15, capacity("flags")),
     "branches_in_flight": ("entries", "branches in flight that are not taken", 0.15, capacity("branch")),
@@ -197,11 +203,14 @@ COSTS = {}
 for level, size in (("l2", "4m"), ("mem", "128m")):
     COSTS["write_new_" + level] = cost((2, f"{ST}copy_{size}"), (-1, f"{ST}load_{size}"))  # per byte, while reading as much
     COSTS["write_back_" + level] = cost((1, f"{ST}update_{size}"), (-1, f"{ST}load_{size}"))  # per byte that was read anyway
-    # what a line costs a loop that is limited by its loads, beyond the loads themselves
+    # what a loop that is limited by its loads takes longer for every line it reads (than with the data in L1), and for every
+    # line it writes to another array (than the same loop without the stores)
     COSTS["line_" + level] = cost((128, f"{ST}reload_{size}"), (-128, f"{ST}reload_32k"))
+    COSTS["line_written_" + level] = cost((256, f"{ST}reload_copy_{size}"), (-128, f"{ST}reload_8_{size}"))
     # the same for the SME unit, which reads L2 without going through L1
     COSTS["sme_read_" + level] = cost((1, f"memory.sme.load_{size}"))
     COSTS["sme_write_new_" + level] = cost((2, f"memory.sme.copy_{size}"), (-1, f"memory.sme.load_{size}"))
+    COSTS["sme_write_nt_" + level] = cost((2, f"memory.sme.copy_nt_{size}"), (-1, f"memory.sme.load_{size}"))  # non-temporal
 # streaming loads and stores side by side: the time of a copy over the sum of the times of its loads and its stores
 COSTS["sme_side_by_side"] = ((lambda r: 2 * r.cycles("memory.sme.copy_64k") / (r.cycles("memory.sme.load_64k") + r.cycles("memory.sme.store_64k"))),
                              [f"memory.sme.{kind}_64k" for kind in ("copy", "load", "store")])

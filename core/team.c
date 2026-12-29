@@ -119,6 +119,16 @@ static struct share share_of(const struct worker *w, const struct m6_team_config
     return s;
 }
 
+// One round: every thread works from the start of the round until the last one has stopped counting.
+static void play_round(int threads) {
+    atomic_store(&team.stop_ns, 0);
+    atomic_store(&team.arrived, 0);
+    atomic_store(&team.counting, threads);
+    atomic_store(&team.busy, threads);
+    atomic_fetch_add_explicit(&team.round, 1, memory_order_release);
+    while (atomic_load(&team.busy) > 0) usleep(200);
+}
+
 static double median_or_nan(const double *v, int n) { return n ? m6_stats_of(v, n).median : NAN; }
 
 void m6_measure_team(const struct m6_test *t, uint64_t iters, int threads, const struct m6_team_config *cfg,
@@ -131,15 +141,15 @@ void m6_measure_team(const struct m6_test *t, uint64_t iters, int threads, const
     out->iters = iters;
     team.fn = t->fn;
     team.iters = iters;
+    team.window_ns = (uint64_t)(cfg->window_ms * 1e6);
+    // Everybody works for as long as a single thread would (m6_warm_ms). Who leaves the tier meanwhile is not waited for: the next
+    // rounds run on the same data, and a round without the full team does not count anyway.
+    const uint64_t begin = m6_now_ns(), end = begin + (uint64_t)(m6_warm_ms() * 1e6);
+    while (m6_now_ns() < end) play_round(threads);
+    out->warm_ms = (double)(m6_now_ns() - begin) * 1e-6;
     while (out->n < cfg->samples && out->attempts < M6_TEAM_ATTEMPTS * cfg->samples) {
         out->attempts++;
-        team.window_ns = (uint64_t)(cfg->window_ms * 1e6);
-        atomic_store(&team.stop_ns, 0);
-        atomic_store(&team.arrived, 0);
-        atomic_store(&team.counting, threads);
-        atomic_store(&team.busy, threads);
-        atomic_fetch_add_explicit(&team.round, 1, memory_order_release);
-        while (atomic_load(&team.busy) > 0) usleep(200);
+        play_round(threads);
 
         int off_tier = 0, disturbed = 0;
         double total = 0, here[M6_NTIERS] = {0}, cycles[M6_NTIERS] = {0}, ns[M6_NTIERS] = {0};

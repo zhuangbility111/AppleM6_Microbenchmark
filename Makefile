@@ -8,8 +8,10 @@ PYTHON  := /usr/bin/python3
 # one deployment target for both compilers, or the linker complains
 CFLAGS  := -std=c11 -O2 -g -Wall -Wextra -Icore -mmacosx-version-min=13.3 -MMD -MP
 LDLIBS  := -framework CoreFoundation -framework IOKit
-KFLAGS     := -O3 -ffast-math -mcpu=apple-m1
-NEW_KFLAGS := -O3 -ffast-math -mcpu=apple-m5
+# Without the alignment, the speed of a compiled kernel would depend on where it lies in the program, that is on the size of
+# everything linked before it (a loop over a row of a sparse matrix can take half as long again).
+KFLAGS     := -O3 -ffast-math -mcpu=apple-m1 -falign-functions=64
+NEW_KFLAGS := -O3 -ffast-math -mcpu=apple-m5 -falign-functions=64
 BUILD   := build
 GROUPS  := incore memory kernels
 

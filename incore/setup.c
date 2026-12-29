@@ -62,6 +62,7 @@ int incore_setup_two_far_rings(const struct m6_test *t, struct m6_args *args) {
     a[1] = ring[0];
     a[2] = ring[1];
     args->a = a;
+    m6_skip_warm_up();  // these loads miss in any case
     return 0;
 }
 

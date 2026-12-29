@@ -35,6 +35,13 @@ for kb in SIZES:
     loop("store", kb, 1, ["st1d {z0.d-z3.d}, pn8, [x3]"], f"bytes stored per cycle in streaming mode, {where} written in order")
     loop("copy", kb, 2, ["ld1d {z4.d-z7.d}, pn8/z, [x4]", "st1d {z4.d-z7.d}, pn8, [x3]"],
          f"bytes loaded and stored per cycle in streaming mode, copy between two arrays of together {where}")
+# Ordinary streaming stores read a line from memory before they write it, non-temporal ones do not.
+for kb in (1024, 4096, 131072, 524288):
+    where, why = f"{label(kb).upper()}iB", WHY + "; which store instruction to use for data that goes to memory"
+    loop("store_nt", kb, 1, ["stnt1d {z0.d-z3.d}, pn8, [x3]"], explains=why,
+         what=f"bytes stored per cycle in streaming mode with non-temporal stores, {where} written in order")
+    loop("copy_nt", kb, 2, ["ld1d {z4.d-z7.d}, pn8/z, [x4]", "stnt1d {z4.d-z7.d}, pn8, [x3]"], explains=why,
+         what=f"bytes loaded and stored per cycle in streaming mode, copy with non-temporal stores between two arrays of together {where}")
 TILE = "GEMM on the matrix unit: fetching the block of C into the tiles and writing it back"
 OFFSETS = [2, 4, 5, 8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21, 22]  # registers with 0, 64, ... 960 bytes, in doubles
 for kb in (32, 1024):

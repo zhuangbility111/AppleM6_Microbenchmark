@@ -19,16 +19,22 @@ Both begin and end with a load on purpose. They begin with one because fillers t
 load or store pipes also hold up the next load: without it, late would count the queues in front of the structure
 as well. They end with one because stores leave the store queue past an unfinished division, but not past an
 unfinished load; on E the same holds for loads and their queue. The third kind of long operation, div, is a chain of
-divisions without these loads. It is used for loads and stores only, to show the difference: what waits in SpMV or in
-a sum is arithmetic.
+divisions without these loads. It is used for the fillers with loads and stores only, to show the difference: what waits in
+SpMV or in a sum is arithmetic.
 
 How many operations can wait for an operand is also measured with chains of FMAs, one behind the other, as in the
 rows of a sparse matrix (fma_chains_N). The links of a chain wait in the scheduler; a chain can start as soon as all
 of the chains before it fits there. With a scheduler of Q places, chains of N links and k = ceil(N / u) - 1, where
 u = time per chain / latency, Q = k N - u k (k + 1) / 2.
 
-How large the reorder buffer is does not follow directly: most mixtures of instructions run out of one of the other
-structures first, and nops do not take up a place each. The mixtures below give lower bounds.
+The reorder buffer. Most mixtures of instructions run out of one of the other structures first, so that the number of
+instructions in flight (mixed1 to mixed3) is a lower bound. What the buffer itself holds shows with fillers that need nothing
+else: one load and six nops in turn, and one load and seven nops. That the second fit in clearly smaller numbers than the
+first is explained by entries that hold up to seven instructions and by loads and stores that each begin a new entry: a group of
+seven takes one entry, a group of eight takes two. Measured are the numbers of instructions; the entries are the inference. The
+first filler alone does not show it, a load queue of this size would give the same number. Loads alone, behind an unfinished
+division, then take one entry each; behind an unfinished load, E runs out of places in its load queue first. A mixture of four
+loads, a store and a branch shows whether these three share entries.
 """
 from m6gen import Emitter, LOOP_INSTR
 
@@ -51,7 +57,7 @@ CHAINS = {
                  b=["ldr d2, [x10, #2040]", "fmul d1, d1, d2"] + ["fdiv d1, d1, d29"] * DIVS
                    + ["fmov x11, d1", "eor x12, x11, x11", "ldr x12, [x10, x12]"],
                  a_int=[], b_int=[], a_fp="v0", b_fp="v1", to_fp=[]),
-    # only for loads and stores, to show the difference described above
+    # only for fillers with loads and stores, to show the difference described above
     "div":  dict(setup="m6_setup_small_buffer", init=CONST + ["mov x10, x1"], fini=[],
                  a=["fdiv d0, d0, d29"] * DIVS, b=["fdiv d1, d1, d29"] * DIVS, a_int=[], b_int=[], a_fp="v0", b_fp="v1", to_fp=[]),
     "miss": dict(setup="incore_setup_two_far_rings",
@@ -95,10 +101,12 @@ FILLERS = {
     "flags":  (lambda i, dep: "cmp x3, x3", None, "compares", "registers for the flags"),
     # half of the loads write integer registers and half vector registers, so that neither runs out first
     "load":   (lambda i, dep: f"ldr {'x' if i % 2 else 'd'}{IREG[i % 10] if i % 2 else VREG[i % 17]}, [x10, #{8 * (i % 64)}]",
-               None, "loads that hit L1", "load queue"),
+               None, "loads that hit L1", "load queue and the reorder buffer"),
     "store":  (lambda i, dep: store(i), None, "stores that hit L1", "store queue"),
     "branch": (lambda i, dep: "cbnz xzr, 9f", None, "branches that are never taken", "branches in flight"),
     "taken":  (lambda i, dep: "b .+4", None, "taken branches (to the next instruction)", "taken branches in flight"),
+    "memory_branch": (mixture("load", "load", "load", "load", "store", "branch"), None,
+                      "instructions (4 loads without a result, a store and a branch in turn)", "load queue and the reorder buffer"),
     "mixed1": (mixture("int", "fp", "int", "fp", "int", "fp", "int", "fp", "flags", "store"), None,
                "instructions (40% integer adds, 40% vector adds, 10% compares, 10% stores)", "core"),
     "mixed2": (mixture("int", "fp", "flags", "fp", "int", "fp", "store", "fp", "int", "branch"), None,
@@ -120,20 +128,20 @@ LONG = {"nop": MORE + [2048, 3072], "mixed1": MORE, "mixed2": MORE, "mixed3": MO
 # Finer steps around the capacity seen in trial runs, for the tier concerned only.
 FINE = {
     "S": {"int": (384, 440, 8), "fp": (416, 512, 8), "flags": (156, 188, 4), "load": (456, 512, 8), "store": (120, 164, 4),
-          "branch": (176, 208, 4), "taken": (52, 132, 4), "mixed1": (944, 1056, 16), "mixed2": (1040, 1168, 16), "mixed3": (1200, 1440, 32),
+          "branch": (176, 208, 4), "taken": (52, 132, 4), "memory_branch": (536, 632, 8), "mixed1": (944, 1056, 16), "mixed2": (1040, 1168, 16), "mixed3": (1200, 1440, 32),
           "wait_int": (188, 248, 4), "wait_fp": (216, 320, 8), "wait_load": (56, 92, 2)},
     "P": {"int": (196, 228, 4), "fp": (312, 360, 8), "flags": (156, 188, 4), "load": (200, 248, 8), "store": (88, 124, 4),
-          "branch": (104, 136, 4), "taken": (44, 76, 4), "mixed1": (496, 576, 16), "mixed2": (592, 688, 16), "mixed3": (560, 672, 16),
+          "branch": (104, 136, 4), "taken": (44, 76, 4), "memory_branch": (232, 296, 8), "mixed1": (496, 576, 16), "mixed2": (592, 688, 16), "mixed3": (560, 672, 16),
           "wait_int": (96, 124, 4), "wait_fp": (84, 132, 4), "wait_load": (40, 70, 2)},
     "E": {"int": (172, 196, 4), "fp": (180, 220, 4), "flags": (60, 80, 2), "load": (52, 108, 4), "store": (96, 144, 4),
-          "branch": (66, 86, 2), "taken": (40, 72, 4), "mixed1": (256, 400, 8), "mixed2": (256, 400, 8), "mixed3": (208, 336, 8), "wait_int": (58, 80, 2),
+          "branch": (66, 86, 2), "taken": (40, 72, 4), "memory_branch": (80, 112, 4), "mixed1": (256, 400, 8), "mixed2": (256, 400, 8), "mixed3": (208, 336, 8), "wait_int": (58, 80, 2),
           "wait_fp": (22, 60, 2), "wait_load": (16, 42, 2)},
 }
-FINE_DIV = {"E": {"load": (136, 168, 4)}}  # where div differs
+FINE_DIV = {"E": {"load": (136, 168, 4), "memory_branch": (160, 208, 8)}}  # where div differs
 
 for kind, (filler, waits, fills, structure) in FILLERS.items():
     for chain, c in CHAINS.items():
-        if chain == "div" and kind not in ("load", "store"):
+        if chain == "div" and kind not in ("load", "store", "memory_branch") or chain == "miss" and kind == "memory_branch":
             continue
         points = {n: "SPE" for n in COARSE + LONG.get(kind, [])}
         for tier in FINE:
@@ -158,6 +166,23 @@ for kind, (filler, waits, fills, structure) in FILLERS.items():
                      f"{fills} after each: they overlap while these fit into the {structure}",
                 explains=MLP, unit="iter", metric="cycles_per_op", ops=1, param=n, tiers=tiers, setup=c["setup"], init=c["init"],
                 body=body + (["9:"] if any("9f" in line for line in body) else []), fini=c["fini"], instr=count,
+            )
+
+# The reorder buffer. So many nops take longer to come in than the chains of divisions above, so that the chains are longer
+# here, by tier as far as its scheduler allows. A few points without fillers to speak of, and fine steps around the capacity.
+for tier, divs, sizes in (("S", 96, {6: (3010, 3710, 70), 7: (1680, 2240, 40)}), ("P", 56, {6: (1330, 1750, 42), 7: (768, 1024, 16)}),
+                          ("E", 36, {6: (910, 1225, 35), 7: (512, 736, 16)})):
+    for nops, fine in sizes.items():
+        def filler(i):
+            return f"ldr xzr, [x10, #{8 * (i // (nops + 1) % 64)}]" if i % (nops + 1) == 0 else "nop"
+        for n in [16, 32, 48, 64] + list(range(*fine)):
+            body = [line for d in (0, 1) for line in [f"fdiv d{d}, d{d}, d29"] * divs + [filler(i) for i in range(n)]]
+            e.kernel(
+                f"load_{nops}_nops_div{divs}_{n}",
+                what=f"cycles for two chains of {divs} divisions with {n} instructions after each, one load and {nops} nops in turn: "
+                     "they overlap while these fit into the reorder buffer",
+                explains=MLP, unit="iter", metric="cycles_per_op", ops=1, param=n, tiers=tier, setup=CHAINS["div"]["setup"],
+                init=CHAINS["div"]["init"], body=body,
             )
 
 for n in (16, 32, 48, 64, 96, 128, 192, 256):

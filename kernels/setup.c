@@ -151,20 +151,22 @@ int kernels_verify_spmv(const struct m6_test *t, const struct m6_args *args, uin
 }
 
 // ---- GEMM micro-kernels on packed panels: C += A B, where A has `panels` panels of mr rows, B one panel of nr
-// columns, both kc deep. t->param = mr + 64 nr + 4096 kc + 4096^2 panels.
-static struct gemm *gemm_shape(const struct m6_test *t) {
+// columns, both kc deep. t->param = mr + 64 nr + 4096 kc + 4096^2 panels. The columns of C are an odd number of lines
+// apart (the generators use the same rule), because of the conflicts described in kernels/smegemm.gen.py.
+static struct gemm *gemm_shape(const struct m6_test *t, int64_t elem) {
     struct gemm *g = m6_scratch_alloc(sizeof *g);
     g->mr = t->param % 64;
     g->nr = t->param / 64 % 64;
     g->kc = t->param / 4096 % 4096;
     g->panels = t->param / 4096 / 4096;
+    g->ldc = (((g->mr * g->panels * elem + LINE - 1) / LINE) | 1) * LINE / elem;
     return g;
 }
 
 #define GEMM(NAME, TYPE)                                                                                         \
     int kernels_setup_gemm_##NAME(const struct m6_test *t, struct m6_args *args) {                               \
-        struct gemm *g = gemm_shape(t);                                                                          \
-        const int64_t na = g->mr * g->kc * g->panels, nb = g->nr * g->kc, nc = g->mr * g->panels * g->nr;        \
+        struct gemm *g = gemm_shape(t, sizeof(TYPE));                                                            \
+        const int64_t na = g->mr * g->kc * g->panels, nb = g->nr * g->kc, nc = g->ldc * g->nr;                   \
         TYPE *a = m6_scratch_alloc((size_t)na * sizeof *a);                                                      \
         TYPE *b = (TYPE *)((char *)m6_scratch_alloc((size_t)nb * sizeof *b + PAGE) + 5 * LINE);                  \
         TYPE *c = (TYPE *)((char *)m6_scratch_alloc((size_t)nc * sizeof *c + PAGE) + 10 * LINE);                 \
@@ -182,10 +184,10 @@ static struct gemm *gemm_shape(const struct m6_test *t) {
         (void)t, (void)returned;                                                                                 \
         for (int64_t j = 0; j < g->nr; j++)                                                                      \
             for (int64_t i = 0; i < rows; i++) {                                                                 \
-                double s = value(j * rows + i, 3);                                                               \
+                double s = value(j * g->ldc + i, 3);                                                             \
                 const TYPE *panel = a + i / g->mr * g->mr * g->kc;                                               \
                 for (int64_t k = 0; k < g->kc; k++) s += (double)panel[k * g->mr + i % g->mr] * b[k * g->nr + j]; \
-                if ((double)c[j * rows + i] != s) return 1;                                                      \
+                if ((double)c[j * g->ldc + i] != s) return 1;                                                    \
             }                                                                                                    \
         return 0;                                                                                                \
     }

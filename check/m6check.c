@@ -104,6 +104,40 @@ static pid_t start_busy_neighbour(void) {
     return posix_spawn(&pid, "/bin/sh", NULL, NULL, argv, environ) == 0 ? pid : -1;
 }
 
+// A walk around a ring of pointers; *a = where it goes on.
+static uint64_t walks(uint64_t iters, void *a, void *b) {
+    void **p = *(void ***)a;
+    (void)b;
+    for (uint64_t i = 0; i < iters; i++) p = *p;
+    *(void ***)a = p;
+    return 0;
+}
+
+// A random ring of one pointer per line, which the caches do not hold: afterwards something much larger was written.
+static int setup_cold_ring(const struct m6_test *t, struct m6_args *args) {
+    const size_t line = 128, n = (size_t)t->param / line, flood = 64 << 20;
+    char *ring = m6_scratch_alloc((size_t)t->param), *other = malloc(flood);
+    size_t *order = malloc(n * sizeof *order);
+    void **position = m6_scratch_alloc(sizeof *position);
+    if (!other || !order) return -1;
+    uint64_t state = 1;
+    for (size_t i = 0; i < n; i++) order[i] = i;
+    for (size_t i = n - 1; i > 0; i--) {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        const size_t j = (size_t)((state >> 33) % (i + 1)), k = order[i];
+        order[i] = order[j];
+        order[j] = k;
+    }
+    for (size_t i = 0; i < n; i++) *(void **)(ring + order[i] * line) = ring + order[(i + 1) % n] * line;
+    memset(other, 1, flood);
+    for (size_t i = 0; i < flood; i += 64) (void)*(volatile char *)(other + i);  // writing alone leaves part of the ring in L2
+    *position = other[flood - 1] ? ring + order[0] * line : NULL;
+    free(other);
+    free(order);
+    args->a = position;
+    return 0;
+}
+
 static struct m6_result measure(m6_kernel_fn fn, uint64_t ops, uint64_t instr, enum m6_tier tier,
                                 const struct m6_tiermap *map, struct m6_config cfg, enum m6_backend backend) {
     const struct m6_test t = {.name = "check", .what = "check", .unit = "op", .metric = "cycles_per_op", .fn = fn,
@@ -222,6 +256,20 @@ int main(int argc, char **argv) {
         expect(!strcmp(measure(lies[i].fn, lies[i].ops, lies[i].wrong, tier, &map, cfg, M6_BACKEND_COUNTERS).status,
                        "mismatch"), "one instruction too few or too many is a mismatch", detail);
     }
+
+    // data that fits into the L2 cache is there before the first sample
+    const struct m6_test ring = {.name = "ring", .what = "check", .unit = "load", .metric = "cycles_per_op", .fn = walks,
+                                 .ops_per_iter = 1, .param = tier == M6_TIER_E ? 4 << 20 : 12 << 20};
+    struct m6_args cell;
+    struct m6_result walk = {.n = 0};
+    struct m6_config first_try = cfg;  // a second round would find the ring warm because of the first
+    first_try.max_rounds = 1;
+    if (setup_cold_ring(&ring, &cell) == 0) m6_measure(&ring, &cell, tier, &map, &first_try, &walk);
+    snprintf(detail, sizeof detail, "first sample %.1f cycles per load, median %.1f, %.2f ms per run", walk.n ? walk.raw[0] : NAN,
+             walk.cycles_per_op.median, walk.run_ms);
+    expect(walk.n > 0 && walk.raw[0] < 1.3 * walk.cycles_per_op.median && walk.run_ms > low * cfg.run_ms,
+           "data that fits into the L2 cache is there from the first sample on", detail);
+    m6_scratch_reset();
 
     // disturbed runs are thrown away
     struct m6_config few = cfg;

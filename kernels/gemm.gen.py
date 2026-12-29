@@ -1,14 +1,24 @@
-"""GEMM micro-kernels in NEON assembly: C += A B on packed panels, A of 8 rows, B of 4, 5 or 6 columns."""
+"""GEMM micro-kernels in NEON assembly: C += A B on packed panels, A of 8 rows, B of 4, 5 or 6 columns.
+
+At least two panels of A follow each other, also in L1. With a single one the same tile of C would be updated again and
+again: its load would have to wait for the stores that have just written it, which does not happen in a real GEMM."""
 from m6gen import Emitter
 
 e = Emitter(__file__)
 
 MR = 8
+
+
+def distance(size):
+    """Bytes from one column of C to the next: at least `size`, an odd number of lines (kernels/setup.c does the same)."""
+    return ((size + 127) // 128 | 1) * 128
+
+
 for nr in (4, 5, 6):
-    for size, kc, panels in (("l1", 256, 1), ("l2", 256, 128)):
+    for size, kc, panels in (("l1", 256, 2), ("l2", 256, 128)):
         rows = MR * panels
         acc = [[8 + 4 * j + i for i in range(4)] for j in range(nr)]  # 4 registers hold a column of the tile
-        # x5 = tile of C; columns are `rows` doubles apart, x15 = that in bytes
+        # x5 = tile of C, x15 = distance of its columns in bytes
         def each_column(op):
             code = ["mov x16, x5"]
             for j in range(nr):
@@ -26,10 +36,11 @@ for nr in (4, 5, 6):
                  param=MR + 64 * nr + 4096 * kc + 4096 ** 2 * panels,
                  setup="kernels_setup_gemm_double", verify="kernels_verify_gemm_double",
                  what=f"double-precision GEMM micro-kernel 8 x {nr}, depth {kc}, "
-                      + ("both panels in L1" if panels == 1 else f"{panels} panels of A in L2, B in L1"),
+                      + f"{panels} panels of A" + (", all in L1" if size == "l1" else " in L2, B in L1")
+                      + f", columns of C {distance(8 * rows)} bytes apart",
                  explains="dense linear algebra; the shape decides how many accumulators there are and how often each "
                           "of them is used",
-                 init=["ldp x10, x11, [x1]", "ldr x12, [x1, #16]", f"mov x15, #{8 * rows}"],
+                 init=["ldp x10, x11, [x1]", "ldr x12, [x1, #16]", f"mov x15, #{distance(8 * rows)}"],
                  body=start + ["2:"] + tile + ["3:"] + inner + done,
                  loops=[(panels * kc, inner), (panels, tile + done), (1, start)],
                  data=dict(level=size, read=8 * rows * kc, streams=1))

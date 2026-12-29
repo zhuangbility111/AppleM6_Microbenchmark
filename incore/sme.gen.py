@@ -29,7 +29,7 @@ for name, start, stop, what in (("enter_leave", "smstart", "smstop", "streaming 
 # A kernel that does something has to wait for the result; and a unit that has not been used for a while may have to
 # wake up. The pause is a chain of N subtractions outside streaming mode that starts from the result; its N cycles have
 # to be subtracted.
-for pause in (0, 1000, 10000, 100000, 1000000):
+for pause in (0, 300, 500, 1000, 3000, 10000, 100000, 1000000):
     work = ["smstart", "ptrue p0.d", "mov w12, #0", "fmopa za0.d, p0/m, p0/m, z0.d, z1.d", "mova z2.d, p0/m, za0h.d[w12, 0]",
             "fmov x3, d2", "smstop", "eor x4, x3, x3"]
     count = [f"movz x5, #{pause & 0xffff}", f"movk x5, #{pause >> 16}, lsl #16", "add x5, x5, x4"] if pause else []

@@ -1,5 +1,6 @@
 // The list of tests, filled at program start by the M6_REGISTER() functions of the groups, and the
 // per-test scratch memory.
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -71,9 +72,24 @@ void *m6_scratch_alloc(size_t bytes) {
     return p;
 }
 
+static int no_warm_up;
+
+void m6_skip_warm_up(void) { no_warm_up = 1; }
+
+// A kernel has to be timed in the state in which it stays. Data that fits into a cache has to be there: the setup, or the test before
+// with much larger arrays, leaves it elsewhere, and it takes more than one pass over the data until a cache holds it. Timed too early,
+// the first samples show the speed of the memory, and m6_tune, misled by it, makes the runs too short. Kernels that only store
+// settle, too: on S and P they write memory about twice as fast in the first 0.1 to 0.2 s as later on. So every test first
+// runs for a while without being timed: long enough for two passes in the slowest order, random and dependent, at the
+// slowest clock (up to 300 ns per line of 128 bytes), but not longer than M6_WARM_MS_MAX.
+double m6_warm_ms(void) {
+    return no_warm_up ? 0 : fmin((double)scratch_bytes / (1 << 20) * M6_WARM_MS_PER_MIB, M6_WARM_MS_MAX);
+}
+
 void m6_scratch_reset(void) {
     while (nscratch > 0) free(scratch[--nscratch]);
     scratch_bytes = 0;
+    no_warm_up = 0;
 }
 
 int m6_setup_small_buffer(const struct m6_test *t, struct m6_args *args) {

@@ -68,6 +68,8 @@ PAIRS = {
     "scvtf_fcvtzs": (["scvtf d0, x3", "fcvtzs x3, d0"], "conversion of a 64-bit integer to double and back", CVT),
     "fmov_roundtrip": (["fmov d0, x3", "fmov x3, d0"], "move from an integer to a vector register and back", MOVE),
     "dup_fmov":    (["dup v0.2d, x3", "fmov x3, d0"], "broadcast of an integer register and move back", MOVE),
+    "fadd_fmax":   (["fadd d0, d0, d31", "fmax d0, d0, d30"], "scalar add whose result goes to a maximum and back", SUM),
+    "fmadd_fmax":  (["fmadd d0, d30, d31, d0", "fmax d0, d0, d30"], "scalar fused multiply-add whose result goes to a maximum and back", FMA),
     "fmul_fsqrt_d": (["fmul d0, d0, d28", "fsqrt d0, d0"], "scalar double multiply and square root", DIV),
     "fmul_fsqrt_v": (["fmul v0.2d, v0.2d, v28.2d", "fsqrt v0.2d, v0.2d"], "vector double multiply and square root", DIV),
 }

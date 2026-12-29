@@ -117,7 +117,7 @@ static uint64_t spmv(uint64_t iters, void *arg, void *unused) {
 enum { MR = 8, NR = 6 };
 static uint64_t gemm(uint64_t iters, void *arg, void *unused) {  // 8 x 6 micro-kernel on packed panels
     const struct gemm *g = arg;
-    const int64_t kc = g->kc, panels = g->panels, rows = MR * panels;
+    const int64_t kc = g->kc, panels = g->panels, ldc = g->ldc;
     (void)unused;
     while (iters--) {
         for (int64_t p = 0; p < panels; p++) {
@@ -128,7 +128,7 @@ static uint64_t gemm(uint64_t iters, void *arg, void *unused) {  // 8 x 6 micro-
                 for (int j = 0; j < NR; j++)
                     for (int i = 0; i < MR; i++) tile[j][i] += a[k * MR + i] * b[k * NR + j];
             for (int j = 0; j < NR; j++)
-                for (int i = 0; i < MR; i++) c[j * rows + i] += tile[j][i];
+                for (int i = 0; i < MR; i++) c[j * ldc + i] += tile[j][i];
         }
         EACH_ITERATION;
     }
@@ -184,10 +184,10 @@ static const struct m6_test tests[] = {
     SPMV("rows_of_64_l2", 64, 18, 1 << 17, "CSR product, 64 nonzeros per row"),
     SPMV("rows_random_l2", 0, 18, 1 << 17, "CSR product, 1 to 15 nonzeros per row"),
     SPMV("rows_random_mem", 0, 23, 1 << 22, "CSR product, 1 to 15 nonzeros per row"),
-    TEST(gemm, "8x6_l1", "flop", 2 * 8 * 6 * 256, TILE(256, 1), kernels_setup_gemm_double, kernels_verify_gemm_double,
-         "double-precision GEMM micro-kernel 8 x 6, depth 256"),
+    TEST(gemm, "8x6_l1", "flop", 2 * 16 * 6 * 256, TILE(256, 2), kernels_setup_gemm_double, kernels_verify_gemm_double,
+         "double-precision GEMM micro-kernel 8 x 6, depth 256, 2 panels, columns of C 128 bytes apart"),
     TEST(gemm, "8x6_l2", "flop", 2 * 1024 * 6 * 256, TILE(256, 128), kernels_setup_gemm_double, kernels_verify_gemm_double,
-         "double-precision GEMM micro-kernel 8 x 6, depth 256, 128 panels"),
+         "double-precision GEMM micro-kernel 8 x 6, depth 256, 128 panels, columns of C 8320 bytes apart"),
 };
 
 static void add_tests(void) {

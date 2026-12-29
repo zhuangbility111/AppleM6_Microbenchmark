@@ -10,7 +10,7 @@ SIZES = {"l1": 8 << 10, "l2": 2 << 20, "mem": 64 << 20}  # bytes of every array,
 GROUP = 256  # bytes of four vectors
 
 
-def kernel(name, size, arrays, groups, inner, init, fini, **how):
+def kernel(name, size, arrays, groups, inner, init, fini, written="write_new", **how):
     """x3, x4, x5 walk through a, b, c; every pass of the inner loop moves on by `groups` groups."""
     step, length = groups * GROUP, SIZES[size]
     passes = length // step
@@ -21,7 +21,7 @@ def kernel(name, size, arrays, groups, inner, init, fini, **how):
              init=["ldp x10, x11, [x1]", "ldr x12, [x1, #16]", f"movz x7, #{length & 0xffff}",
                    f"movk x7, #{length >> 16}, lsl #16", "add x6, x10, x7", "ptrue p0.d", "ptrue pn8.d", "mov w8, #0"] + init,
              body=start + ["2:"] + inner, fini=fini, loops=[(1, start), (passes, inner)],
-             data=dict(level=size, sme=True, read=2 * length, streams=2, write_new=length * (arrays - 2)), **how)
+             data={"level": size, "sme": True, "read": 2 * length, "streams": 2, written: length * (arrays - 2)}, **how)
 
 
 def four(op, first, pointer, group):
@@ -39,12 +39,16 @@ for size in SIZES:
     kernel("dot", size, 2, 8, dot, ["zero {za}"], reduce, verify="kernels_verify_dot",
            what=f"s += a[i] * b[i] in streaming mode, 32 vectors of accumulators in ZA, arrays in {size.upper()}",
            explains="dot product on the matrix unit: whether vector kernels gain from it, too")
-    triad = []
-    for g in range(4):
-        triad += [four("ld1d", 0, 4, g), four("ld1d", 4, 5, g), f"mova za.d[w8, {g}, vgx4], {{z0.d-z3.d}}",
-                  f"fmla za.d[w8, {g}, vgx4], {{z4.d-z7.d}}, z15.d", f"mova {{z0.d-z3.d}}, za.d[w8, {g}, vgx4]", four("st1d", 0, 3, g)]
-    kernel("triad", size, 3, 4, triad, ["fmov z15.d, #0.5"], [], verify="kernels_verify_triad",
-           what=f"a[i] = b[i] + s * c[i] in streaming mode, computed in ZA, arrays in {size.upper()}",
-           explains="STREAM triad on the matrix unit: whether vector kernels gain from it, too")
+    # with ordinary stores and, where the data is far away, with non-temporal ones
+    for name, store, written, how in (("triad", "st1d", "write_new", ""), ("triad_nt", "stnt1d", "write_nt", ", non-temporal stores")):
+        if size == "l1" and store == "stnt1d":
+            continue
+        triad = []
+        for g in range(4):
+            triad += [four("ld1d", 0, 4, g), four("ld1d", 4, 5, g), f"mova za.d[w8, {g}, vgx4], {{z0.d-z3.d}}",
+                      f"fmla za.d[w8, {g}, vgx4], {{z4.d-z7.d}}, z15.d", f"mova {{z0.d-z3.d}}, za.d[w8, {g}, vgx4]", four(store, 0, 3, g)]
+        kernel(name, size, 3, 4, triad, ["fmov z15.d, #0.5"], [], written, verify="kernels_verify_triad",
+               what=f"a[i] = b[i] + s * c[i] in streaming mode, computed in ZA, arrays in {size.upper()}{how}",
+               explains="STREAM triad on the matrix unit: whether vector kernels gain from it, too")
 
 e.write()

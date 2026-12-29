@@ -126,6 +126,8 @@ void m6_report_run(FILE *f, const struct m6_run *run) {
     else fputs("null", f);
     field_int(f, "samples", run->cfg->samples);
     field_num(f, "run_ms", run->cfg->run_ms);
+    field_num(f, "warm_ms_per_mib", M6_WARM_MS_PER_MIB);
+    field_num(f, "warm_ms_max", M6_WARM_MS_MAX);
     if (run->team) {
         field_num(f, "window_ms", run->team->window_ms);
         field_num(f, "max_system_share", run->team->max_system);
@@ -165,6 +167,7 @@ void m6_report_result(FILE *f, const struct m6_run *run, const struct m6_test *t
     field_num(f, "ops_per_cycle", valid ? 1.0 / r->cycles_per_op.median : NAN);
     field_num(f, "ns_per_op", r->ns_per_op);
     field_num(f, "freq_ghz", r->freq_ghz);
+    field_num(f, "warm_ms", r->warm_ms);
     field_num(f, "run_ms", r->run_ms);
     field_num(f, "instr_per_iter", r->instr_per_iter);
     field_num(f, "system_share", r->system_share);
@@ -205,6 +208,7 @@ void m6_report_team(FILE *f, const struct m6_run *run, const struct m6_test *t, 
     field_int(f, "attempts", r->attempts);
     field_int(f, "rejected_tier", r->rejected_tier);
     field_int(f, "rejected_disturbed", r->rejected_disturbed);
+    field_num(f, "warm_ms", r->warm_ms);
     field_stats(f, "ops_per_ns", &r->ops_per_ns, r->n > 0);
     field_per_tier(f, "freq_ghz", r->freq_ghz);
     fputs(",\"raw_ops_per_ns\":[", f);

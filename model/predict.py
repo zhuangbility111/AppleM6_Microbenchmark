@@ -16,8 +16,8 @@ and adds up what the whole kernel needs of every resource. The time is the large
     sme ...             streaming mode: loads, stores, both together (E does them one after the other, S and P side by side
                         for the most part), arithmetic on groups of vectors in ZA with the moves that fill them, and the
                         moves out of ZA
-    loads and incoming lines
-                        every line that comes into L1 takes time from the loads
+    loads and lines     every line that is read into L1, and every line that is written to another array, takes time from the
+                        loads. (Writing back lines that were read does too, but no kernel here is limited by that.)
     data from ...       every byte read, written anew, written back or fetched at random costs what the memory tests
                         measured for that level; the costs add up
 
@@ -39,7 +39,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "model"))
-from machine import Results  # noqa: E402
+from machine import PER_ENTRY, Results  # noqa: E402
 
 ARITHMETIC = ("fadd", "fmul", "fmla", "fmadd")
 LINE = 128
@@ -52,7 +52,7 @@ class Missing(Exception):
 def classify(line):
     """Which resource an instruction uses, and how much of it."""
     op, _, args = line.partition(" ")
-    if op.startswith(("ld1", "st1")) or (op in ("ldr", "str") and args.startswith("z")):
+    if op.startswith(("ld1", "st1", "stnt1")) or (op in ("ldr", "str") and args.startswith("z")):
         if args.startswith("{za"):  # one row or column of a tile
             return ("sme_store_slices" if op[0] == "s" else "sme_load_slices"), 1
         found = re.match(r"\{z(\d+)\.\w-z(\d+)", args)
@@ -152,19 +152,29 @@ class Tier:
 
     def nonzeros_in_flight(self, code):
         """How many passes of this loop fit between the oldest unfinished instruction and the newest one that has
-        entered the core, and the structure that decides. The load queue as it is behind arithmetic."""
-        used = {"window": len(code), "int_registers": 0, "vector_registers": 0, "loads_behind_fp": 0, "taken_in_flight": 0,
-                "flag_registers": 0}
+        entered the core, and the structure that decides. The oldest one is arithmetic, so that loads leave their queue."""
+        used = {"reorder_buffer": 0, "int_registers": 0, "vector_registers": 0, "taken_in_flight": 0, "flag_registers": 0}
         for line in code:
             kind, _ = classify(line)
             target = line.partition(" ")[2].split(",")[0].strip()
-            used["loads_behind_fp"] += kind == "load"
             used["taken_in_flight"] += kind == "branch"  # the only branch closes the loop
             used["flag_registers"] += line.startswith("cmp")
             used["int_registers"] += target[:1] in "xw" and kind in ("load", "int") and not line.startswith("cmp")
             used["int_registers"] += "], #" in line  # the updated pointer
             used["vector_registers"] += target[:1] in "dvq" and kind in ("load", "fp")
+        used["reorder_buffer"] = entries(code)
         return min((self.p(k)[0] / n, k) for k, n in used.items() if n)
+
+
+def entries(code):
+    """Entries of the reorder buffer per pass of a loop: up to PER_ENTRY instructions each, and a load or a store begins a new one.
+    Pairs of loads or stores were not measured and are treated like other instructions."""
+    passes, count, room = 100, 0, 0
+    for line in code * passes:
+        if room == 0 or classify(line)[0] in ("load", "store"):
+            count, room = count + 1, PER_ENTRY
+        room -= 1
+    return count / passes
 
 
 def row_time(lengths, latency, pace, window, waiting, delay):
@@ -272,16 +282,21 @@ def of_the_data(kernel, tier, bounds):
     data, level = kernel["data"], kernel["data"]["level"]
     if level == "l1":
         return
-    read, new, back, random = (data.get(k, 0) for k in ("read", "write_new", "write_back", "random"))
+    read, new, back, nt, random = (data.get(k, 0) for k in ("read", "write_new", "write_back", "write_nt", "random"))
     name = "data from " + ("L2" if level == "l2" else "memory")
     if data.get("sme"):
-        moves = ((read, "costs", "sme_read_" + level), (new, "costs", "sme_write_new_" + level))
+        moves = ((read, "costs", "sme_read_" + level), (new, "costs", "sme_write_new_" + level), (nt, "costs", "sme_write_nt_" + level))
     else:
+        if nt:
+            raise Missing("the cost of non-temporal stores outside streaming mode")
         moves = ((read, "streams_" + level, data["streams"]), (new, "costs", "write_new_" + level),
                  (back, "costs", "write_back_" + level), (random, "costs", "random_" + level))
         if "loads" in bounds.cycles:
-            per_line, doubt = tier.t("costs", "line_" + level)
-            bounds.add("loads and incoming lines", bounds.cycles["loads"] + (read + new) / LINE * max(0.0, per_line), doubt)
+            bounds.add("loads and lines", bounds.cycles["loads"], *bounds.doubts["loads"])
+            for amount, key in ((read, "line_" + level), (new, "line_written_" + level)):
+                if amount:
+                    per_line, doubt = tier.t("costs", key)
+                    bounds.add("loads and lines", amount / LINE * max(0.0, per_line), doubt)
     for amount, table, key in moves:
         if amount:
             cost, doubt = tier.t(table, key)
@@ -290,7 +305,8 @@ def of_the_data(kernel, tier, bounds):
         # The neighbouring planes have left L1 and come back from L2: two more streams of the same length.
         cost, doubt = tier.t("streams_l2", 2)
         bounds.add(name, 2 * read * cost, doubt)
-        bounds.add("loads and incoming lines", 2 * read / LINE * max(0.0, tier.t("costs", "line_l2")[0]))
+        per_line, doubt = tier.t("costs", "line_l2")
+        bounds.add("loads and lines", 2 * read / LINE * max(0.0, per_line), doubt)
 
 
 def predict(kernel, tier):

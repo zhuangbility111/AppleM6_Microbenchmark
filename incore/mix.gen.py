@@ -36,6 +36,7 @@ OPS = {
     "stq":   lambda d, x, i: f"str q28, [x2, #{16 * (i % 16)}]",
     "stx":   lambda d, x, i: f"str x3, [x2, #{8 * (i % 16)}]",
     "add":   lambda d, x, i: f"add x{x}, {two(i)}",
+    "addsh": lambda d, x, i: f"add x{x}, x{SRC[i % 10]}, x{SRC[(3 * i + 1) % 10]}, lsl #3",
     "mul":   lambda d, x, i: f"mul x{x}, {two(i)}",
     "csel":  lambda d, x, i: f"csel x{x}, {two(i)}, ne",
 }
@@ -50,6 +51,7 @@ MIXES = [
     (("fma",) * 11 + ("fdiv",), "loops with an occasional division: does it block the unit for the FMAs?"),
     (("fma", "fcmp"), FP_LOOPS), (("fma", "fma", "fcmp"), FP_LOOPS), (("fma", "faddp"), SHUFFLES), (("fma", "zip"), SHUFFLES), (("fma", "eorv"), SHUFFLES),
     (("fma", "scvtf"), INDEXED), (("fma", "fmovxd"), INDEXED), (("add", "fmovxd"), INDEXED),
+    (("ldq", "scvtf"), INDEXED), (("add", "addsh"), INDEXED),
     (("fma", "ldq"), STREAM_LOOPS), (("ldq", "ldq", "fma"), STREAM_LOOPS), (("fma", "stq"), STREAM_LOOPS),
     (("ldq", "stq"), STREAM_LOOPS), (("ldq", "ldq", "stq"), STREAM_LOOPS), (("ldq", "ldq", "ldq", "stq"), STREAM_LOOPS),
     (("ldq", "ldq", "fma", "stq"), STREAM_LOOPS),

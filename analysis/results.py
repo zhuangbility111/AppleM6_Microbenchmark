@@ -87,7 +87,7 @@ class Combined:
         return self.value if self.team or self.metric == "cycles_per_op" else 1.0 / self.value
 
 
-SETTINGS = ("backend", "e_mode", "run_ms", "window_ms", "max_spread")
+SETTINGS = ("backend", "e_mode", "run_ms", "window_ms", "max_spread", "warm_ms_per_mib", "warm_ms_max")
 
 
 def load(run_dirs):

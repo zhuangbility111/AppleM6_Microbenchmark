@@ -52,13 +52,20 @@ class Combining(unittest.TestCase):
         self.check(good + [record(1.01, "unsteady", {"q1": 0.985, "q3": 1.015})], "ok", 1.0)
 
     def test_different_settings_are_refused(self):
-        lines = [{"type": "run", "tier": "E", "e_mode": "fill"}, record(tier="E"), {"type": "run", "tier": "E", "e_mode": "background"},
-                 record(tier="E")]
-        with tempfile.TemporaryDirectory() as tmp:
-            path = pathlib.Path(tmp)
-            (path / "results.jsonl").write_text("\n".join(json.dumps(x) for x in lines))
-            with self.assertRaises(ValueError):
-                results.load([path])
+        def load(*changes):
+            """One result under the usual settings and one for every given change of them."""
+            lines = []
+            for change in ({}, *changes):
+                lines += [{"type": "run", "tier": "E", "e_mode": "fill", "max_spread": 0.02, "warm_ms_per_mib": 6, "warm_ms_max": 300, **change},
+                          record(tier="E")]
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp)
+                (path / "results.jsonl").write_text("\n".join(json.dumps(x) for x in lines))
+                return results.load([path])
+        self.assertEqual(load({}, {})[1][("incore.a.b", "E")].status, "ok")
+        for change in ({"e_mode": "background"}, {"max_spread": 0.05}, {"warm_ms_per_mib": 3}, {"warm_ms_max": None}):
+            with self.assertRaisesRegex(ValueError, "different settings"):
+                load(change)
 
     def test_energy_only_for_tests_that_are_ok(self):
         def joule(median, status="ok"):

@@ -40,9 +40,10 @@ for mb in (1, 2, 4, 8, 16, 32, 64):
 # pages (dense) shows what the caches contribute.
 VECTOR = "reach of the TLBs and cost of a miss: gathers from a vector that spans many pages"
 PLANES = "stencils and matrix columns: a loop that walks along many planes or rows touches pages that are far apart"
+FAR = (2, 3, 4, 5, 6, 8, 12, 16, 24, 32)
 COUNTS = (32, 48, 64, 96, 128, 160, 192, 256, 384, 512, 768, 1024, 1536, 2048, 2560, 3072, 3584, 4096, 6144, 8192, 16384)
 for distance, counts, why in ((1, COUNTS, VECTOR), (8, [n for n in COUNTS if n <= 2048], PLANES),
-                              (64, (4, 5, 6, 7, 8, 12, 16, 24, 32, 40, 48, 64, 96, 128), PLANES)):
+                              (64, (4, 5, 6, 7, 8, 12, 16, 24, 32, 40, 48, 64, 96, 128), PLANES), (256, FAR, PLANES), (1024, FAR, PLANES)):
     for n in counts:
         far = f", {distance} pages apart" if distance > 1 else ""
         chase(f"pages_{n}" + (f"_by_{distance}" if distance > 1 else ""), param=n + 65536 * distance,

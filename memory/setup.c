@@ -21,9 +21,10 @@ static void shuffle(int64_t *order, int64_t first, int64_t n) {
     }
 }
 
-// L1, and the private L2 of the Super cores, keep the two halves of a 128-byte line apart. A small ring therefore has a
-// pointer in both halves of every line; with one pointer per line, twice the data would seem to fit. A large ring has
-// one pointer per line, so that no line is still in a cache when its other half is visited.
+// L1, and the private L2 of the Super cores, keep the two halves of a 128-byte line apart (14336 lines take a Super core 13.5 cycles
+// per load with a pointer in one half, 25.3 with one in both; probe of 2026-12-29). A small ring therefore has a pointer in
+// both halves of every line; with one pointer per line, twice the data would seem to fit. A large ring has one pointer per line,
+// so that no line is still in a cache when its other half is visited.
 static int64_t pointers_per_line(int64_t bytes) { return bytes < 4 << 20 ? 2 : 1; }
 
 // Pointer number i of a ring with `size` bytes per pointer. Its word changes from one to the next in no regular way: on

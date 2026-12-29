@@ -33,7 +33,8 @@ static void usage(FILE *f) {
           "  --window-ms  time over which a team counts its work (default 10)\n"
           "  --energy   also run every test for 200 ms to measure the energy per operation\n"
           "  --run-id   identifier copied into every record\n"
-          "  --invocation  number copied into every record: which start of the program this is within the run\n",
+          "  --invocation  which start of the program this is within the run: copied into every record; from the second start on\n"
+          "             the tests run in another order\n",
           f);
 }
 
@@ -83,6 +84,30 @@ static int selected(const struct m6_test *t, const char *filter, enum m6_tier ti
     return fnmatch(filter, t->name, 0) == 0 && (t->tiers == M6_TIERS_ALL || (t->tiers & M6_TIER_BIT(tier)));
 }
 
+// The tests to run on a tier, in the order in which they run. A result can depend on the test before it, through what that
+// left in the caches and in the state of the core. Every start of the program but the first therefore takes another order:
+// a result that depends on it differs between the starts and is not used. The list is never freed.
+static const struct m6_test **in_order(const struct m6_test *const *tests, size_t ntests, const char *filter, enum m6_tier tier,
+                                       int invocation, size_t *n) {
+    const struct m6_test **list = malloc((ntests ? ntests : 1) * sizeof *list);
+    if (!list) {
+        fputs("m6bench: out of memory\n", stderr);
+        exit(2);
+    }
+    *n = 0;
+    for (size_t i = 0; i < ntests; i++)
+        if (selected(tests[i], filter, tier)) list[(*n)++] = tests[i];
+    uint64_t state = (uint64_t)invocation;
+    for (size_t i = *n; invocation > 1 && i > 1; i--) {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        const size_t j = (size_t)((state >> 33) % i);
+        const struct m6_test *last = list[i - 1];
+        list[i - 1] = list[j];
+        list[j] = last;
+    }
+    return list;
+}
+
 static void progress(const struct m6_test *t, enum m6_tier tier, const struct m6_result *r) {
     if (r->n == 0) {
         fprintf(stderr, "%s  %-32s no valid sample in %d runs (%d off tier, %d disturbed)  [%s]\n",
@@ -111,9 +136,9 @@ static int verify_all(const struct m6_test *const *tests, size_t ntests, const c
     return checked ? wrong : 1;  // finding nothing to check is no success
 }
 
-// Every selected test on teams of the given sizes. Returns 1 if a test failed.
-static int run_teams(const struct m6_test *const *tests, size_t ntests, const char *filter, const struct m6_run *run,
-                     const int *sizes, int nsizes, FILE *out) {
+// Every test of the list on teams of the given sizes. Returns 1 if a test failed.
+static int run_teams(const struct m6_test *const *tests, size_t ntests, const struct m6_run *run, const int *sizes, int nsizes,
+                     FILE *out) {
     int failed = 0;
     for (int k = 0; k < nsizes; k++) {
         const int threads = sizes[k];
@@ -123,7 +148,6 @@ static int run_teams(const struct m6_test *const *tests, size_t ntests, const ch
         }
         for (size_t i = 0; i < ntests; i++) {
             const struct m6_test *t = tests[i];
-            if (!selected(t, filter, run->tier)) continue;
             int ready = 1;
             start_clock(t);
             for (int j = 0; j < threads && ready; j++) {
@@ -231,8 +255,8 @@ int main(int argc, char **argv) {
         return 3;
     }
 
-    size_t nselected = 0;
-    for (size_t i = 0; i < ntests; i++) nselected += (size_t)selected(tests[i], filter, tier);
+    size_t nselected;
+    const struct m6_test **queue = in_order(tests, ntests, filter, tier, invocation, &nselected);
     if (nselected == 0) {
         fprintf(stderr, "m6bench: no test matches \"%s\" on the %s tier\n", filter, m6_tier_name[tier]);
         return 2;
@@ -291,10 +315,9 @@ int main(int argc, char **argv) {
 
     signal(SIGALRM, out_of_time);
     int failed = 0;
-    if (nsizes) failed = run_teams(tests, ntests, filter, &run, sizes, nsizes, out);
-    else for (size_t i = 0; i < ntests; i++) {
-        const struct m6_test *t = tests[i];
-        if (!selected(t, filter, tier)) continue;
+    if (nsizes) failed = run_teams(queue, nselected, &run, sizes, nsizes, out);
+    else for (size_t i = 0; i < nselected; i++) {
+        const struct m6_test *t = queue[i];
         struct m6_args args = {NULL, NULL};
         struct m6_result result;
         start_clock(t);

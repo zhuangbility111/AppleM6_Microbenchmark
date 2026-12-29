@@ -33,6 +33,10 @@ for size in SIZES:
              what=f"CSR product, every row has {length} nonzeros, {WHAT[size]}")
     spmv("rows_random", 0, size, simple,
          what=f"CSR product, rows of 1 to 15 nonzeros at random, 8 on average, {WHAT[size]}")
+    # the same with two nonzeros per pass: half the taken branches, but still one sum and one chain of FMAs per row
+    two = ["ldrsw x9, [x3]", "ldr d1, [x4]", *ENTRY[2:], "ldrsw x9, [x3, #4]", "ldr d1, [x4, #8]", *ENTRY[2:], "add x3, x3, #8", "add x4, x4, #16"]
+    spmv("rows_of_64_by_2", 64, size, two + ["cmp x3, x8", "b.ne 3b"], step=2,
+         what=f"CSR product, 2 nonzeros per pass of the loop and one sum, every row has 64 nonzeros, {WHAT[size]}")
     # four sums for long rows, so that the latency of the FMA does not decide
     four = []
     for k, acc in enumerate((0, 4, 5, 6)):

@@ -64,6 +64,9 @@ for kb in SIZES:
 # same stores can be much slower. (2) Arrays whose first element to be written is not aligned, as the first inner
 # point of a grid. (3) Non-temporal stores, and zeroing the line (dc zva clears 64 bytes) before it is written.
 #
+# On S and P plain stores to memory are fast at first and settle at about half that speed after 0.1 to 0.2 s, with occasional
+# returns to the fast state. The tests run for 0.3 s before they are timed, so that their numbers are those of a loop that goes on.
+#
 # Do ordinary stores read the line before they write it? Not if one core stores faster than it loads. Otherwise a team
 # of threads that saturates the memory (--threads) shows it: stores that read first then get half the bandwidth of
 # loads, non-temporal stores and dc zva alone.
@@ -85,14 +88,35 @@ for kb in (32, 2048, 131072, 524288):
     loop("zva_only", kb, 1, ["dc zva, x3", "dc zva, x13"], offsets=(64,), explains=SHAPE,
          what=f"bytes zeroed per cycle, {where} in order with dc zva alone")
 
-# ---- A line that moves between L2 and L1 also occupies L1. A loop that loads every vector four times is limited
-# by its loads and not by the bandwidth; what it takes longer than with all data in L1 is this cost.
+# ---- A line that moves between L2 and L1 also occupies L1. A loop that loads every vector several times is limited
+# by its loads and not by the bandwidth; what it takes longer than with all data in L1 is this cost. It grows a little with the
+# number of loads, so reading is measured with four per vector, about as many as the kernels have. With stores beside them, four
+# would come close to the bandwidth on S: the cost of a written line is the difference between two loops with eight.
+AGAIN = ("stencils and other kernels that touch their data several times: how much slower they get when the data comes from "
+         "beyond L1 although bandwidth is not the limit")
 for kb in (32, 4096, 131072):
     where = f"{label(kb).upper()}iB"
-    loop("reload", kb, 1, ldp(3) * 4,
-         what=f"bytes read per cycle, {where} read in order, every vector loaded 4 times (counted once)",
-         explains="stencils and other kernels that touch their data several times: how much slower they get when the "
-                  "data comes from beyond L1 although bandwidth is not the limit")
+    for times, name in ((4, "reload"), (8, "reload_8")):
+        loop(name, kb, 1, ldp(3) * times, explains=AGAIN,
+             what=f"bytes read per cycle, {where} read in order, every vector loaded {times} times (counted once)")
+    loop("reload_copy", kb, 2, ldp(4) * 8 + stp(3), explains=AGAIN + "; what the lines they write add",
+         what=f"bytes read and written per cycle, copy between two arrays of together {where}, every vector loaded 8 times (counted once)")
+
+# ---- One element of every line, S lines apart, as in a walk down a column of a matrix stored by rows. The loads do not depend
+# on each other, so that they overlap even where no prefetcher helps. All lines of the footprint are read, S sweeps in turn.
+# The distances are odd numbers of lines. With a multiple of the page size (128 lines) all lines of a sweep have the same place in
+# their pages and compete for the same sets of the caches; that case, a matrix whose rows are a power of two of bytes long, is
+# measured as well.
+for s in (1, 5, 9, 33, 129, 513, 128, 512):
+    kb, n = 131072, 131072 * KB // 128 // s
+    start = ["mov x5, x1", f"mov x6, #{s}", f"movz x7, #{128 * s & 0xffff}", f"movk x7, #{128 * s >> 16}, lsl #16"]
+    sweep, again = ["mov x3, x5", f"movz x17, #{n & 0xffff}", f"movk x17, #{n >> 16}, lsl #16", "add x5, x5, #128"], ["subs x6, x6, #1", "b.ne 2b"]
+    inner = ["ldr d0, [x3]", "add x3, x3, x7", "fadd d1, d1, d0", "subs x17, x17, #1", "b.ne 3b"]
+    e.kernel(f"column_{s}_{label(kb)}", unit="line", metric="cycles_per_op", ops=n * s, param=kb * KB, setup="memory_setup_array",
+             what=f"cycles per line when one double of each line of {label(kb).upper()}iB is added up, {s} line{'s' if s > 1 else ''} from one to the next"
+                  + (": the same place in every page" if s % 128 == 0 else ""),
+             explains="walks down a column of a matrix stored by rows, or over one component of an array of structures",
+             init=["movi d1, #0"], body=start + ["2:"] + sweep + ["3:"] + inner + again, loops=[(1, start), (s, sweep + again), (n * s, inner)])
 
 # ---- How many streams do the prefetchers follow? K separate parts of the footprint are read side by side.
 for kb, k in [(131072, k) for k in (1, 2, 3, 4, 6, 8, 10, 12, 14)] + [(4096, k) for k in (1, 2, 3, 4, 6, 8)]:

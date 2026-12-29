@@ -28,6 +28,7 @@ struct gemm {
     const void *a, *b;    // offsets 0, 8: packed panels
     void *c;              // 16: result, column by column
     int64_t mr, nr, kc, panels;
+    int64_t ldc;          // distance of two columns of c in elements, an odd number of lines
 };
 
 #endif

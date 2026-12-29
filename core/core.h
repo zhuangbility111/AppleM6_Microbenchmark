@@ -24,6 +24,9 @@ uint64_t m6_call(m6_kernel_fn fn, uint64_t iters, void *a, void *b);
 // registry.c
 const struct m6_test *const *m6_tests(size_t *count);  // sorted by name
 void m6_scratch_reset(void);
+#define M6_WARM_MS_PER_MIB 6
+#define M6_WARM_MS_MAX 300
+double m6_warm_ms(void);  // how long the kernel of the current test has to run before it is timed, all threads together
 
 // sample.c
 enum m6_backend { M6_BACKEND_COUNTERS, M6_BACKEND_REFCHAIN };
@@ -75,6 +78,7 @@ struct m6_result {
     int rejected_disturbed;  // counters: too much kernel or off-cpu time; refchain: reference changed
     struct m6_stats cycles_per_op;
     double ns_per_op, freq_ghz;         // medians
+    double warm_ms;                     // how long the kernel really ran before the first timed run
     double run_ms;                      // median duration of the valid samples on the cpu
     double instr_per_iter;              // smallest value seen; counters only, else NAN
     double system_share, offcpu_share;  // medians; counters only, else NAN
@@ -110,6 +114,7 @@ struct m6_team_result {
     int threads;
     double on[M6_NTIERS];  // threads that were running on each tier, average over the window, median of the samples
     uint64_t iters;
+    double warm_ms;        // how long the team ran before the first sample
     int n, attempts, rejected_tier, rejected_disturbed;
     struct m6_stats ops_per_ns;    // of the whole team
     double freq_ghz[M6_NTIERS];    // average clock of the cores of each tier, median; NAN without threads there

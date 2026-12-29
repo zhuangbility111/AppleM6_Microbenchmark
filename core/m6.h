@@ -47,6 +47,10 @@ void m6_add_test(const struct m6_test *t);
 // Page-aligned, zero-filled memory that is released when the current test is finished.
 void *m6_scratch_alloc(size_t bytes);
 
+// Before a test is timed it runs for a while in proportion to its memory (m6_warm_ms in core/registry.c). A setup calls this if there
+// is no point in that: the data is so large and used in such an order that every access misses all caches, now and later.
+void m6_skip_warm_up(void);
+
 // Ready-made setups.
 int m6_setup_small_buffer(const struct m6_test *t, struct m6_args *args);  // a = 4 KiB of initialised memory
 
