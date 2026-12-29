@@ -3,6 +3,11 @@
 __pycache__/
 *.pyc
 
+# superseded measurements: the check of the framework and the first formal round; kept locally, replaced by the second round
+/results/20261229-02*/
+/results/20261229-05*/
+/results/20261229-06*/
+
 # macOS
 .DS_Store
 

@@ -102,7 +102,7 @@ analysis/summarize.py                 # 汇总最近一次运行
 
 计划的阶段 0–4 和能耗都已完成：框架、测试、kernel 和模型写好并经过独立 review，正式结果测完，结论也经过独立 review（见 `docs/review-log.md`）。还没有做的是 PMU 事件计数，它需要 root（`docs/plan.md` 待决事项 2）。
 
-`results/` 里有效的是提交 `085d266` 的那一轮，清单在 `docs/results.md` 第 10 节。更早的两批（`20261229-020536` 的框架检查和第一轮正式运行）只留作对照。
+`results/` 里是第二轮正式运行的原始结果，清单在 `docs/results.md` 第 10 节。第一轮和搭框架时的检查已被取代，没有放进仓库。
 
 ## 文档
 
