@@ -17,7 +17,7 @@ Conventions:
 
 Date of the literature survey: 2026-12-29. At that time, no public and systematic measurement of the microarchitecture of the M6 cores was found, and no systematic HPC study of the M5/M6 either; the search has to be repeated before publication.
 
-## I. Templates for the method of this project (predicting kernel performance from measured parameters)
+## 1. Templates for the method of this project (predicting kernel performance from measured parameters)
 
 | Source | Link | Use |
 |---|---|---|
@@ -27,12 +27,12 @@ Date of the literature survey: 2026-12-29. At that time, no public and systemati
 | OSACA | https://github.com/RRZE-HPC/OSACA | Tool for in-core throughput/critical path analysis; for Apple it has only a machine model of the M1 Firestorm, and none for any of the three M6 tiers |
 | LIKWID | https://github.com/RRZE-HPC/likwid | Supports the Apple M1 only under Linux; likwid-bench cannot be used on macOS |
 
-## II. Microarchitecture measurements of Apple cores (methods worth borrowing)
+## 2. Microarchitecture measurements of Apple cores (methods worth borrowing)
 
 | Source | Link | Use |
 |---|---|---|
 | jiegec: overview of methods for reverse engineering a microarchitecture | https://jia.je/hardware/2024/12/27/cpu-uarch-reverse-engineering-methodology/ | How to measure the ROB, physical registers, schedulers, load/store queues and so on |
-| jiegec: Apple M1 | https://jia.je/hardware/2024/12/26/apple-m1/ | A model for writing up measurements item by item |
+| jiegec: Apple M1 | https://jia.je/hardware/2024/12/26/apple-m1/ | An example of how to write up measurements item by item |
 | jiegec: Apple M2 | https://jia.je/hardware/2026/07/06/apple-m2/ | Same as above |
 | jiegec: Apple M4 | https://jia.je/hardware/2025/05/21/apple-m4/ | The generation closest to the M6; includes observations of load value prediction |
 | jiegec/cpu-micro-benchmarks (MIT license) | https://github.com/jiegec/cpu-micro-benchmarks | Test code for the blog posts above |
@@ -44,30 +44,30 @@ Date of the literature survey: 2026-12-29. At that time, no public and systemati
 | EXAM | https://arxiv.org/abs/2504.13385 | Security-oriented reverse engineering related to Apple cores |
 | SLAC | https://arxiv.org/abs/2608.09075 | Same as above |
 
-## III. Public information and data points on the M6
+## 3. Public information and data points on the M6
 
 | Source | Link | Use |
 |---|---|---|
 | Apple press release (2026-08-25) | https://www.apple.com/newsroom/2026/08/apple-introduces-m6-and-m5-ultra-for-a-big-leap-in-performance-and-ai-compute/ | Official specifications: 2 Super + 4 Performance + 6 Efficiency, 2 nm |
 | Macworld: M6 deep dive | https://www.macworld.com/article/3252009/m6-deep-dive-a-brilliant-2nm-design-held-back-by-bandwidth.html | Statements on the cache hierarchy (including the private L2 of the Super cores) and on the memory bandwidth |
 | Geekerwan review of the M6 (video) | https://youtube.com/watch?v=zPJw2f8zJlg | SPEC CPU scores, clocks of the three core tiers and a qualitative comparison |
-| Written summary of the review above | https://www.kocpc.com.tw/archives/669708 | Same as above, easier to cite |
-| Written summary of the Geekerwan review of the A20 Pro | https://en.kocpc.com.tw/archives/25562 | Phone cores of the same generation, for comparison |
+| Write-up of the review above | https://www.kocpc.com.tw/archives/669708 | Same as above, easier to cite |
+| Write-up of the Geekerwan review of the A20 Pro | https://en.kocpc.com.tw/archives/25562 | Phone cores of the same generation, for comparison |
 | High Yield / SemiAnalysis analysis of the die layout (video) | https://youtube.com/watch?v=uA7WLmlg1kM | Area of the individual blocks, layout of the caches |
 | Bergach: SME2 measurements on the M6 | https://arxiv.org/abs/2609.32237 | Throughput of the SME2 matrix unit, no scaling with several threads, bandwidth data |
 | QuantEcon/benchmarks PR #54 | https://github.com/QuantEcon/benchmarks/pull/54 | Bandwidth data points for a Numba version of STREAM triad on the M6 |
 | exelban/stats issue #3691 | https://github.com/exelban/stats/issues/3691 | On the M6, QoS alone cannot put a thread on the Performance tier |
 
-## IV. HPC and SME
+## 4. HPC and SME
 
 | Source | Link | Use |
 |---|---|---|
-| *Apple vs. Oranges* (HPC performance and energy efficiency of the M1–M4) | https://arxiv.org/abs/2502.05317 | How an HPC-oriented evaluation is done: STREAM, kernels of their own, power measured with powermetrics |
+| *Apple vs. Oranges* (HPC performance and energy efficiency of the M1–M4) | https://arxiv.org/abs/2502.05317 | How an HPC-oriented evaluation is done: STREAM, self-written kernels, power measured with powermetrics |
 | *Hello SME!* | https://arxiv.org/abs/2409.18779 | Generating kernels for small matrix multiplications with SME |
 | Demystifying ARM SME | https://arxiv.org/abs/2512.21473 | Performance characteristics of SME |
 | tzakharko/m4-sme-exploration | https://github.com/tzakharko/m4-sme-exploration | Notes on measurements of the SME unit in the M4 |
 
-## V. Tools and platforms
+## 5. Tools and platforms
 
 | Source | Link | Use |
 |---|---|---|
@@ -79,13 +79,13 @@ Date of the literature survey: 2026-12-29. At that time, no public and systemati
 | Status of M6 support in Asahi Linux | https://asahilinux.org/docs/platform/feature-support/m6/ | Every item was TBA at the time of the survey; Linux is not an option for now |
 | Aurora Silicon beta | https://aurorasilicon.org/blog/aurora-beta/ | Claims to support the M6; status of the PMU unknown |
 
-## VI. Material on this machine
+## 6. Material on this machine
 
 | Source | Location | Use |
 |---|---|---|
-| PMU event database of the M6 | `/usr/share/kpep/cpu_100000c_2_6d0ccb0c.plist` | 136 events, 2 fixed counters, 8 configurable counters; needed when a PMU backend is added |
+| PMU event database of the M6 | `/usr/share/kpep/cpu_100000c_2_6d0ccb0c.plist` | 136 events, 2 fixed counters, 8 configurable counters; macOS 27 refuses to count them (control experiment 23) |
 
-## VII. System interfaces the framework depends on
+## 7. System interfaces the framework depends on
 
 | Source | Link | Use |
 |---|---|---|

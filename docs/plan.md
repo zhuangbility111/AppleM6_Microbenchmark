@@ -4,13 +4,13 @@ Updated: 2026-12-29. The goal and scope of the project are in `README.md` in the
 
 Before each stage begins, the tests it will add are listed in the conversation, and work starts only after the list has been confirmed; at the end of each stage, the "Status" in this file is updated.
 
-Tests are made in batches. The steps for every batch (following "Review and corroboration" in `CLAUDE.md`): confirm the list of tests → write the tests and do trial runs → code review → formal run → corroboration → conclusion review → enter the results in the parameter table and `docs/notes/`.
+Work on the tests proceeds in batches. The steps for every batch (following "Review and corroboration" in `CLAUDE.md`): confirm the list of tests → write the tests and do trial runs → code review → formal run → corroboration → conclusion review → enter the results in the parameter table and `docs/notes/`.
 
 ## Overview of the stages
 
 | Stage | Content | Status |
 |---|---|---|
-| 0 | Framework: placement and checking, timing, generator, runner, result format | Finished (2026-12-29), has passed code review |
+| 0 | Framework: placement and checking, timing, generator, runner, result format | Finished (2026-12-29), code review passed |
 | 1 | In-core parameters (`incore/`), including the SME unit | Finished (2026-12-29), results in sections 2, 3 and 5 of `docs/results.md` |
 | 2 | Parameters of the memory hierarchy (`memory/`), including the extension of the framework for measurements with several threads | Finished (2026-12-29), sections 4 and 6 |
 | 3 | HPC kernels (`kernels/`) | Finished (2026-12-29), section 7; of the 207 results of hand-written kernels, 31 do not agree between invocations, most of them in L2 and in memory; they are marked |
@@ -22,8 +22,8 @@ Changes (all on 2026-12-29):
 - As discussed, SME was brought forward from stage 5 to stage 1 (1e) and stage 3 (SME version of GEMM).
 - Stage 1 now names the instructions to be measured, and "unit assignment" was added.
 - After the review rules had been set, stage 0 got closing items, and the completion criteria of stage 1 were brought in line with the corroboration rules.
-- The user authorized working through all stages of the plan in one go, without confirming the list of tests for every batch; using sudo and `git push` are excepted.
-- There were two rounds of formal runs. The conclusion review of the first round (commit `d314938`) found several places where the tests did not measure what they were meant to. After the framework had got a warm-up and a shuffled order and a number of tests had been changed, everything was measured again (commit `ef2064a`); `docs/results.md` uses only the second round.
+- The user authorized working through all stages of the plan in one go, without confirming the list of tests for every batch; this does not cover sudo and `git push`.
+- There were two rounds of formal runs. The conclusion review of the first round (commit `d314938`) found several places where the tests did not measure what they were meant to. After warm-up and a shuffled order had been added to the framework and a number of tests had been changed, everything was measured again (commit `ef2064a`); `docs/results.md` uses only the second round.
 
 The tests of stages 1–3 may be interleaved (for example, triad can be added as soon as the load/store units have been measured), but validating the model (stage 4) has to wait until the parameters and kernels concerned have formal results. The "check at the level of a kernel" that the corroboration rules require relies on this interleaving: as soon as a batch of parameters has been measured, kernels that use them, with data in L1, are added.
 
@@ -46,7 +46,7 @@ Closing items (done, 2026-12-29):
 
 Every item starts with a statement of which behavior of which kernel it explains. The list is preliminary and is confirmed before work on each batch starts.
 
-The main part of stage 1 is the **latency** of instructions (one dependent chain, `_lat`) and the **instructions per cycle** (instructions of the same kind that do not depend on each other, `_ind`), measured on each of the three tiers; the number of execution units of every kind follows from these. What is measured are the forms of instructions that HPC kernels use, not a complete table of the whole instruction set:
+The main part of stage 1 is the **latency** of instructions (one dependent chain, `_lat`) and the **instructions per cycle** (instructions of the same kind that do not depend on each other, `_ind`), measured on each of the three tiers; the number of execution units of every kind follows from these. The instructions to be measured are the forms that HPC kernels use, not a complete table of the whole instruction set:
 
 | Section | Kind | Instructions | What is measured |
 |---|---|---|---|
@@ -99,7 +99,7 @@ Notes on the individual sections:
 - How each of the three tiers behaves.
 - Total throughput when several threads use SME at the same time (whether they share a unit): to be measured once the multithreading extension of stage 2 is finished.
 
-Toolchain: clang 14 on this machine can assemble the common SME1 instructions (verified on 2026-12-29: switching streaming mode, load / `fmla` / store in streaming mode, `fmopa` for FP32 and FP64, reading and writing ZA; it only takes `.arch armv9-a+sme+sme-f64` in the assembly file), so all of the items above can be done now. It cannot assemble instructions specific to SME2 (multi-vector forms and so on), see pending decision 1.
+Toolchain: clang 14 on this machine can assemble the common SME1 instructions (verified on 2026-12-29: switching streaming mode, load / `fmla` / store in streaming mode, `fmopa` for FP32 and FP64, reading and writing ZA; all it needs is `.arch armv9-a+sme+sme-f64` in the assembly file), so all of the items above can be done now. It cannot assemble instructions specific to SME2 (multi-vector forms and so on), see decision 1.
 
 Completion criteria:
 

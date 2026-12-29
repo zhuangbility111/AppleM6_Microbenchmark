@@ -45,7 +45,7 @@ For every thread, the macOS kernel accumulates instructions, cycles, user time, 
 The call is exported by `libsystem_kernel`, but no public header declares it. Therefore:
 
 - **Self-check at startup.** Every run first looks at the reference chain through the counters (`core/ref_arm64.s`: 8 dependent `add` instructions per iteration, plus `subs` and `b.ne`), under the same validity conditions as for actual samples. The counters must show 10 instructions per iteration and 1 cycle per `add`; otherwise they are not trusted and `m6bench` stops with an error. Only when the system provides no counters at all does `--backend auto` switch to `refchain`; `--backend counters` (the default of `core/run.py`) stops in that case too. The outcome of the self-check is written to `counters_selfcheck` in the result file.
-- The behavior measured on this machine is authoritative. For the implementation in XNU, see the seventh section of `docs/references/README.md`.
+- The behavior measured on this machine is authoritative. For the implementation in XNU, see section 7 of `docs/references/README.md`.
 
 **A sample** consists of: read the clock → read the counters → run the kernel once (about 1.5 ms) → read the counters → read the clock. There is a reason for keeping the clock on the outside: on S and P, reading the clock after a busy millisecond sometimes takes more than ten thousand cycles, which would be charged to the kernel if the clock were on the inside.
 
