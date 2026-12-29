@@ -1,8 +1,9 @@
-# analysis：读结果、出表和图
+# analysis: reading results, making tables and plots
 
-只读运行目录，不运行测试，不修改结果。只用 Python 标准库。
+These scripts only read run directories; they run no tests and change no results. They use only the Python standard library.
 
-| 文件 | 内容 |
+| File | Contents |
 |---|---|
-| `results.py` | 读运行目录，把多次启动合并成一个数，并判定能不能用；其它脚本都经由它取数 |
-| `summarize.py` | 汇总表：每个测试在各档上的主要数值，多线程结果按线程数排列；`--all` 列出各次启动的范围 |
+| `results.py` | reads run directories, combines several invocations into one number and decides whether it can be used; all other scripts get their numbers through it |
+| `summarize.py` | summary table: the headline number of every test on each tier, with multi-threaded results arranged by the number of threads; `--all` lists the range over the invocations |
+| `plot.py` | draws curves of a set of runs as SVG files, among them the figures in `docs/figures/` |

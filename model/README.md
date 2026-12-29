@@ -1,15 +1,15 @@
-# model：预测与对照
+# model: prediction and comparison
 
-用 `incore/`、`memory/` 测到的参数预测 `kernels/` 里手写版本的结果，再与实测对比。
+The model uses the parameters measured in `incore/` and `memory/` to predict the results of the hand-written versions in `kernels/`, and then compares the predictions with the measurements.
 
-| 文件 | 内容 |
+| File | Contents |
 |---|---|
-| `machine.py` | 从若干次运行提取每档的机器参数，两种独立的方法一致才算印证；写出 `machine.json` |
-| `machine.json` | 参数表，注明来自哪些运行、每种方法各得多少 |
-| `predict.py` | 读 kernel 的真实指令序列和参数，算出预测，与实测并列，并说明受什么限制；写出 `comparison.json` |
+| `machine.py` | extracts the machine parameters of each tier from several runs; a parameter counts as corroborated only if two independent methods agree; writes `machine.json` |
+| `machine.json` | the parameter table, stating which runs it comes from and what each method gives |
+| `predict.py` | reads the real instruction sequence of the kernels and the parameters, computes the predictions, lists them beside the measurements and states what limits each kernel; writes `comparison.json` |
 
-- 输入只能来自运行目录，不手抄数字；模型不含任何对着 kernel 拟合出来的系数。
-- 整个 kernel 对每类资源（管线位置、各类单元、累加器……）的需求加起来，除以该资源的速率，取最大的一项。数据在 L1 之外时，再与两项取最大：load 时间加上读进、写出每个缓存行多花的时间，以及各级带宽下搬运全部数据的时间。具体见 `predict.py` 开头的说明。
-- SpMV 每行是一条 FMA 链，相邻的行能重叠多少由一个小模拟（`row_time`）得出，它的输入同样只有测到的容量。
-- 预测所依据的参数若未印证或不稳，会标 `?`。
-- 预测与实测对不上时，记进 `docs/notes/`，不要调参数去凑。
+- Input may come only from run directories; no numbers are copied by hand. The model contains no coefficient that was fitted to the kernels.
+- For each kind of resource (places in the pipeline, units of each kind, accumulators, ...), the demand of the whole kernel is added up and divided by the rate of that resource; the largest term is taken. When the data lies outside L1, two more terms enter this maximum: the time of the loads plus the extra time for every cache line read or written, and the time to move all the data at the bandwidth of each level. For details, see the description at the top of `predict.py`.
+- In SpMV every row is a chain of FMAs. How far neighboring rows can overlap is determined by a small simulation (`row_time`), whose input again consists only of measured capacities.
+- If a parameter on which a prediction rests is uncorroborated or not steady, the prediction is marked `?`.
+- When a prediction does not match the measurement, record it in `docs/notes/`; do not tune parameters to make it fit.

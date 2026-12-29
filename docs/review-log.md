@@ -1,266 +1,266 @@
-# Review 记录
+# Review log
 
-规则见 `CLAUDE.md` 的"Review 与印证"。文中的提交编号是推送前整理历史之后的，对照见 `results/README.md`；第一轮的原始数据没有放进仓库。每次 review 记一条：日期、范围、意见条数、各自的处理结果。
+The rules are in `CLAUDE.md`, section "Review and corroboration". The commit ids in this file are those after the history was cleaned up before the push; `results/README.md` maps them to the old ones. The raw data of the first round is not in the repository. Each review gets one entry: date, scope, number of findings, and the resolution of each finding.
 
-## 2026-12-29 第 1 次：框架（代码 review）
+## 2026-12-29, review 1: framework (code review)
 
-- **范围**：`core/`、`check/`、`incore/` 当时的三个测试和 setup、`analysis/summarize.py`、`Makefile`、`docs/framework.md`。reviewer 是全新上下文的 agent，拿到的是不含以往结果和笔记的副本。
-- **初审结论**：不通过。A 级（会产生或接受错误数字）5 条，B 级（稳健性、误导）6 条，C 级 3 条，另有 3 条怀疑。
+- **Scope**: `core/`, `check/`, the three tests and the setup that were in `incore/` at the time, `analysis/summarize.py`, `Makefile`, `docs/framework.md`. The reviewer was an agent with a fresh context and got a copy without earlier results and notes.
+- **Outcome of the first pass**: not passed. 5 findings of severity A (wrong numbers are produced or accepted), 6 of severity B (not robust, or misleading), 3 of severity C, and 3 suspicions.
 
-| 编号 | 意见 | 验证 | 处理 |
+| No. | Finding | Verification | Resolution |
 |---|---|---|---|
-| A1 | 时钟读在两次读计数器之间，S、P 档偶尔多算一万个周期以上 | 自己写程序复现：S 档中位数多 16894 对 3579 | 成立。时钟移到外面。它不能解释 S 档 0.06% 的偏差：时钟移走后仍在 |
-| A2 | 别的进程不停启动子进程时，E 档慢 1–4% 而样本照样有效 | 复现：1 个进程 1.07%，4 个 3.3% | 成立。每个样本旁边跑参考链，偏离超过 0.3% 记为 `slowed` 并重测；自检阈值同样收紧到 0.3% |
-| A3 | 运行太短时数值错误而状态仍是 `ok` | 逻辑成立 | 减去固定的取样成本；实际时长不足 0.1 ms 记为 `short`；`--run-ms` 至少 0.2。取样成本没有按建议用空 kernel 测，那样会多减，改用极短的参考链 |
-| A4 | `ldr_lat_rand` 是"到下一个地址"的延迟，不能代表 SpMV 路径 | 复现：带变址 4 周期，到 `add` 约 4.5 周期 | 成立。改描述，补三个测试 |
-| A5 | `make` 会留下过期的代码 | 逻辑成立，修后验证过删文件、改选项都会重编 | 依赖 Makefile、头文件和源文件清单；正式运行从头编译 |
-| B1 | 生成器放过大写、`bne`、`.inst` 等写法，会破坏调用者的寄存器 | 逻辑成立 | 匹配不分大小写，补分支别名，禁用 `.inst`；kernel 经保存全部寄存器的包装函数调用；每个测试限时 300 秒 |
-| B2 | setup 失败、某一档自检失败在汇总里看不见 | 逻辑成立 | 失败也写记录；汇总报出缺失的档；`partial` 的退出码不再是 0 |
-| B3 | 双峰分布仍是 `ok` | 逻辑成立 | 四分位距超过 2% 记为 `unsteady` |
-| B4 | E 档自测对时长的容差太宽 | 成立 | 改用上下限；自测加入 `fill` 模式 |
-| B5 | `ldrq_ind` 只是相邻地址的最好情况 | 复现：间距 256 字节时三档都降到 1 条/周期 | 改描述，补按间距、按多路数组的测试 |
-| B6 | 长循环体里差几条指令发现不了 | 成立 | 改成绝对容差 100 条；自测验证 256 条里差 1 条能发现 |
-| C1–C3 | `pipe.nop` 的说明、校准的说明、原始值的精度 | 成立 | 已改 |
+| A1 | The clock is read between the two reads of the counters; on S and P this occasionally adds more than ten thousand cycles | Reproduced with a program of our own: on S the median excess is 16894 against 3579 | Valid. The clock reads were moved outside. This does not explain the deviation of 0.06% on S, which is still there after the move |
+| A2 | When other processes keep starting child processes, E runs 1–4% slower, yet the samples still count as valid | Reproduced: 1 process 1.07%, 4 processes 3.3% | Valid. The reference chain now runs beside every sample; if it is off by more than 0.3%, the result is marked `slowed` and measured again. The threshold of the self-check is tightened to 0.3% as well |
+| A3 | When a run is too short, the number is wrong but the status is still `ok` | The logic holds | The fixed cost of sampling is subtracted; an actual duration below 0.1 ms is marked `short`; `--run-ms` is at least 0.2. The suggestion to measure the sampling cost with an empty kernel was not followed, because that would subtract too much; a very short reference chain is used instead |
+| A4 | `ldr_lat_rand` is the latency "to the next address" and does not represent the path in SpMV | Reproduced: 4 cycles with an index, about 4.5 cycles to an `add` | Valid. Description changed, three tests added |
+| A5 | `make` can leave stale code behind | The logic holds; verified after the fix that deleting a file or changing an option triggers a rebuild | The build now depends on the Makefile, the headers and the list of source files; formal runs compile from scratch |
+| B1 | The generator lets through upper case, `bne`, `.inst` and the like, which can destroy registers of the caller | The logic holds | Matching now ignores case, branch aliases were added, `.inst` is forbidden; kernels are called through a wrapper that saves all registers; time limit of 300 s per test |
+| B2 | A failed setup, or a self-check that fails on one tier, does not show in the summary | The logic holds | Failures are recorded too; the summary reports missing tiers; the exit status for `partial` is no longer 0 |
+| B3 | A bimodal distribution is still `ok` | The logic holds | An interquartile range above 2% is marked `unsteady` |
+| B4 | On E, the tolerance of the self-check for the length of a run is too wide | Valid | Now a lower and an upper limit; `fill` mode added to the self-check |
+| B5 | `ldrq_ind` is only the best case, with neighboring addresses | Reproduced: with a distance of 256 bytes all three tiers drop to 1 load per cycle | Description changed; tests with different distances and with several arrays side by side added |
+| B6 | In a long loop body, a count that is off by a few instructions goes unnoticed | Valid | Now an absolute tolerance of 100 instructions; the self-check verifies that in a body of 256 an error of 1 is noticed |
+| C1–C3 | The description of `pipe.nop`, the description of the calibration, the precision of the raw values | Valid | Fixed |
 
-怀疑项：缓冲区对齐的影响由新增的多路数组测试覆盖；锁文件被系统清理的可能性不处理（一次运行远短于清理周期）；`tune()` 在受扰动时提前结束的路径已改掉。
+Suspicions: the effect of buffer alignment is covered by the new tests with several arrays; the possibility that the system cleans up the lock file is not dealt with (a run is far shorter than the interval between cleanups); the path on which `tune()` ended early when disturbed has been removed.
 
-**复查一（同一 reviewer，范围加上新写的 `core/team.c`、`core/call_arm64.s`、流式模式、`verify`、扩展后的自测）**：不通过。A 级 2 条，B 级 5 条，C 级 4 条。上一轮的意见除个别尾巴外确认已修好；S 档 0.06% 的偏差与时钟无关，双方一致。
+**First re-review (same reviewer, scope extended by the newly written `core/team.c` and `core/call_arm64.s`, streaming mode, `verify`, and the extended self-check)**: not passed. 2 findings of severity A, 5 of severity B, 4 of severity C. The findings of the previous round were confirmed as fixed except for a few loose ends. Both sides agree that the deviation of 0.06% on S has nothing to do with the clock.
 
-| 编号 | 意见 | 验证 | 处理 |
+| No. | Finding | Verification | Resolution |
 |---|---|---|---|
-| A1 | 每次启动各自稳定，但不同次启动可以差 5%–300% | 复现；并查出 S 档整数运算有几个自我维持的状态（3.0 / 3.6 / 5.6 条加法每周期） | 成立。每档启动 5 次，跨次一致才算 `ok`，否则 `varies` |
-| A2 | 对 `unsteady` 重测等于挑选结果 | 逻辑成立 | 不再重测 |
-| B1 | E 档偶有误报的 `mismatch` | 成立 | 先判 `slowed`；`mismatch` 也重测，重复出现才算 |
-| B2 | 多线程结果没有离散度限制 | 成立 | 四分位距超过 5% 记为 `unsteady` |
-| B3 | 计数的块不一定都在全队在场时完成 | 逻辑成立 | 每个线程跑完第一块才开窗；有效性按全程判断 |
-| B4 | 参考链只记前 256 次 | 成立 | 只保留有效样本对应的参考值 |
-| B5 | 多线程模式 setup 失败没有记录 | 成立 | 写 `failed` 记录 |
-| C | `auto` 在忙时退回弱后端；`b.first` 等没认成分支；没有可验证的 kernel 时自测仍通过；同一秒内删文件的构建残留 | 成立 | 前三条已改；最后一条不改，正式运行从头编译，不受影响 |
+| A1 | Each invocation is steady in itself, but different invocations can be 5%–300% apart | Reproduced; it also turned out that integer operations on S have several self-sustaining states (3.0 / 3.6 / 5.6 adds per cycle) | Valid. 5 invocations per tier; the result is `ok` only if they agree, otherwise `varies` |
+| A2 | Measuring an `unsteady` test again amounts to picking results | The logic holds | No longer measured again |
+| B1 | E occasionally reports a false `mismatch` | Valid | `slowed` is now checked first; `mismatch` is measured again too, and counts only if it recurs |
+| B2 | Multi-threaded results have no limit on their spread | Valid | An interquartile range above 5% is marked `unsteady` |
+| B3 | The chunks that are counted are not necessarily all done with the full team present | The logic holds | The window opens only after every thread has finished its first chunk; validity is judged over the whole time |
+| B4 | Only the first 256 runs of the reference chain are recorded | Valid | Only the reference values that belong to valid samples are kept |
+| B5 | In multi-threaded mode a failed setup leaves no record | Valid | A `failed` record is written |
+| C | `auto` falls back to the weaker backend when the machine is busy; `b.first` and the like are not recognized as branches; the self-check passes even when there is no kernel to verify; stale build output when a file is deleted within the same second | Valid | The first three are fixed; the last is not, since formal runs compile from scratch and are not affected |
 
-怀疑项：每个测试的时限放宽到 900 秒；自测里的扰动进程改为有限循环。
+Suspicions: the time limit per test is raised to 900 s; the disturbing process in the self-check now runs a finite loop.
 
-**复查二（同一 reviewer）**：不通过，只剩 A 级 1 条，B 级 0 条，C 级 3 条，怀疑 1 条。
+**Second re-review (same reviewer)**: not passed, with only 1 finding of severity A, 0 of severity B, 3 of severity C and 1 suspicion left.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| A1 | 合并多次启动时把 `unsteady` 的丢掉，有两个状态的测试仍会显示为 `ok` | 成立。`unsteady` 的一次若中位数或四分位数偏离合并值超过限度，记为 `varies` |
-| C | 不同设置的结果会被合并；看不出用了哪些 cpu；同一秒内删文件的构建残留 | 前两条已改（遇到不同设置就报错；`--all` 列出次数和 cpu）；第三条维持不改 |
-| 怀疑 | 运行中断会丢掉 `env.json` | 改为一开始就写，每次启动后更新 |
+| A1 | When invocations are combined, the `unsteady` ones are dropped, so that a test with two states still shows as `ok` | Valid. If the median or a quartile of an `unsteady` invocation differs from the combined value by more than the limit, the result is marked `varies` |
+| C | Results with different settings are combined; one cannot see which cpus were used; stale build output when a file is deleted within the same second | The first two are fixed (different settings raise an error; `--all` lists the number of invocations and the cpus); the third stays as it is |
+| Suspicion | An interrupted run loses `env.json` | Now written at the very beginning and updated after every invocation |
 
-**复查三（同一 reviewer，另加能耗测量与出图脚本）**：框架部分通过；能耗表有 B 级 1 条，C 级 4 条。
+**Third re-review (same reviewer, with the energy measurement and the plotting script added)**: the framework part passed; the energy table has 1 finding of severity B and 4 of severity C.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| B1 | 能耗表不标出被框架自己否定的测试 | 成立。只有合并后为 `ok` 的测试才给出能耗 |
-| C | 能耗那段运行的时钟没有记录；延迟图的纵轴固定；`plot.py` 不可执行；`env.json` 没记重复次数 | 四条都已改 |
+| B1 | The energy table does not mark tests that the framework itself has rejected | Valid. Energy is given only for tests that are `ok` after the invocations are combined |
+| C | The clock frequency during the energy run is not recorded; the vertical axis of the latency plot is fixed; `plot.py` is not executable; `env.json` does not record the number of repeats | All four fixed |
 
-**复查四**：**通过**。C 级 6 条，改了 5 条（汇总表标明离散度门限并限制在 10% 以内、拒绝重复的标号、内存大小未知时不设限、旧格式的结果给出明确提示、图上注明 E 档的模式）；`Makefile` 对同一秒内删除文件的处理保留。
+**Fourth re-review**: **passed**. 6 findings of severity C, 5 of them fixed (the summary table states the limit on the spread, which is capped at 10%; duplicate labels are rejected; no limit is set when the memory size is unknown; results in an old format get a clear message; the plots state the mode used on E). What the `Makefile` does with files deleted within the same second stays as it is.
 
-## 2026-12-29 第 2 次：阶段 1、2 的测试（代码 review）
+## 2026-12-29, review 2: tests of stages 1 and 2 (code review)
 
-- **范围**：`incore/`、`memory/` 当时的全部测试与 setup。reviewer 是另一个全新上下文的 agent。
-- **初审结论**：不通过。A 级 9 条，B 级 9 条，C 级 9 条，另有 3 条怀疑。多数附有"只改一处"的对照实验。
+- **Scope**: all tests and setup functions that were in `incore/` and `memory/` at the time. The reviewer was another agent with a fresh context.
+- **Outcome of the first pass**: not passed. 9 findings of severity A, 9 of severity B, 9 of severity C, and 3 suspicions. Most came with a control experiment that "changes only one thing".
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| A1 | S 档的整数速率取决于操作数寄存器：都读同两个 `mov #n` 写的常数时偏低且不稳 | 成立，复现。改用 10 个由加法写入的源寄存器。同样的原因也解释了 `fmla` 在 K≥22 时变慢（所有操作共用两个乘数），一并改正；各留一个对照测试 |
-| A2 | `window.mixed` 测到的不是重排缓冲的容量 | 成立。改为三种混合，作为下界；文字写明重排缓冲本身测不出来 |
-| A3 | `late` 方法对内存类结构会多算前面的队列 | 成立。两个长操作都以一条被除法用到的 load 开头，与 `miss` 一致了 |
-| A4 | TLB 覆盖范围只对连续页成立 | 成立。加上相隔 8 页和 64 页（1 MiB）的版本 |
-| A5 | `fwd_x` 测到的是同名寄存器的捷径 | 成立。load 改用另一个寄存器；原形式留作"溢出再装入" |
-| A6 | SME 存储速率是反复改写同 1 KiB 的假象 | 成立。移到 `memory/sme.gen.py`，顺序走过 16 KiB 到 512 MiB |
-| A7 | `enter_work_leave` 没有真正等到结果 | 成立。读回一个结果，并加上停顿长度 |
-| A8 | `fmax` 同一寄存器的链会部分合并 | 成立。延迟链在两个寄存器之间来回 |
-| A9 | `pages_16` 是值预测 | 成立。每次循环 15 个 load |
-| B1–B9 | TLB 与 L1 缺失混在一起；`paged` 不是延迟；1:1 混合分不清是否共用单元；`old` 测试的说明；写分配的论证；E 档越过 L2 的写有两种速率；`csel`；后变址的指针间距；分散地址的 store | 都成立，都已改：加 `dense`、`sparse`、2:1 与 3:1 混合、多线程判断写分配、`csinc`、`stride_128` 等 |
-| C | 细网格、文字、循环对齐等 | 已改 |
+| A1 | The integer rate on S depends on the operand registers: when all operations read the same two constants, written by `mov #n`, it is low and unsteady | Valid, reproduced. Now 10 source registers, written by adds. The same cause also explains why `fmla` becomes slower at K≥22 (all operations share the same two factors); corrected along with it. One control test is kept for each |
+| A2 | `window.mixed` does not measure the capacity of the reorder buffer | Valid. Now three mixtures, taken as a lower bound; the text states that the reorder buffer itself cannot be measured |
+| A3 | For the memory structures, the `late` method also counts the queues in front of them | Valid. Both long operations now begin with a load whose value the divisions use, and the results agree with `miss` |
+| A4 | The TLB reach holds only for consecutive pages | Valid. Added versions with distances of 8 pages and of 64 pages (1 MiB) |
+| A5 | `fwd_x` actually measures the shortcut taken when the store and the load name the same register | Valid. The load now uses another register; the original form is kept as "spill and reload" |
+| A6 | The SME store rate is an artifact of rewriting the same 1 KiB again and again | Valid. Moved to `memory/sme.gen.py`, which walks in order through 16 KiB to 512 MiB |
+| A7 | `enter_work_leave` does not really wait for the result | Valid. It now reads one result back, and the length of the pause was added as a parameter |
+| A8 | A chain of `fmax` on one register partly collapses | Valid. The latency chains now go back and forth between two registers |
+| A9 | `pages_16` is value prediction | Valid. Now 15 loads per iteration |
+| B1–B9 | TLB misses and L1 misses are mixed up; `paged` is not a latency; a 1:1 mix cannot tell whether units are shared; the description of the `old` tests; the argument about write allocation; on E, writes beyond L2 have two rates; `csel`; the distance between the pointers with post-index addressing; stores to scattered addresses | All valid, all fixed: added `dense`, `sparse`, 2:1 and 3:1 mixes, multi-threaded runs to decide on write allocation, `csinc`, `stride_128` and others |
+| C | Finer sampling steps, wording, loop alignment and the like | Fixed |
 
-自己另外发现并改正：带宽测试每次循环推进 256 字节时，S、P 档的写最多慢 2.4 倍，改为 128 字节；多线程带宽改用 128 MiB 的数组，32 MiB 的会有一部分命中缓存。
+In addition, found and corrected on our own: when the bandwidth tests advance by 256 bytes per pass of the loop, writes on S and P are up to 2.4 times slower, so they now advance by 128 bytes. Multi-threaded bandwidth is now measured with arrays of 128 MiB, because arrays of 32 MiB partly hit the caches.
 
-**复查一**：上面 18 条中 16 条关闭，A9、B2 未关闭；新出现的问题连同这两条共 A 级 4 条，B 级 4 条。
+**First re-review**: of the 18 findings above, 16 are closed, A9 and B2 are not. New problems and these two together make 4 findings of severity A and 4 of severity B.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| A1 | `sparse_*` 的数据其实没有离开 L2 | 成立。改为每页用 16 行，按用到的字节数标大小，到 64 MiB |
-| A2 | `knee()` 找错了跳变的位置 | 成立。门限改为一次长操作时间的 0.4 倍，在短距离内找，每次启动分别定位后取中位数 |
-| A3 | `rows_random_N` 的行长成对互补，预测器能利用 | 成立。打乱次序；`kernels/setup.c` 同样改 |
-| A4 | `pages_5_by_64` 又是值预测 | 成立。每次循环 13 个 load |
-| B1 | `visit_after_N` 的停顿在结果到达之前就开始 | 成立。停顿从读回的结果开始 |
-| B2 | `pages_N` 在 P 档多出的周期来自页内位置 | 成立。改用 reviewer 给出的摆法 |
-| B3 | `gather_64k` 测到的是地址生成 | 成立。去掉 |
-| B4 | `*_lat_fill_7`、`_8` 在 P、E 档测到的是速率 | 成立。只到 5 |
+| A1 | The data of `sparse_*` does not in fact leave L2 | Valid. Now 16 lines of every page are used, sizes are labeled by the number of bytes used, and they go up to 64 MiB |
+| A2 | `knee()` finds the jump in the wrong place | Valid. The limit for the jump is now 0.4 times the duration of one long operation, searched for within a short distance; the jump is located in each invocation separately, and the median is taken |
+| A3 | The row lengths of `rows_random_N` come in complementary pairs, which the predictor can exploit | Valid. The order is now shuffled; same change in `kernels/setup.c` |
+| A4 | `pages_5_by_64` is value prediction again | Valid. Now 13 loads per iteration |
+| B1 | The pause of `visit_after_N` begins before the result has arrived | Valid. The pause now starts from the result that is read back |
+| B2 | The extra cycles of `pages_N` on P come from the position within the page | Valid. Now uses the layout given by the reviewer |
+| B3 | `gather_64k` actually measures address generation | Valid. Removed |
+| B4 | On P and E, `*_lat_fill_7` and `_8` actually measure a rate | Valid. Now only up to 5 |
 
-**复查二**：8 条全部关闭；新改动里又有 A 级 2 条，B 级 2 条。
+**Second re-review**: all 8 findings closed; the new changes brought another 2 findings of severity A and 2 of severity B.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| A1 | `load_streams_4_128m`、`_8_128m` 在 P 档测到的是流之间距离的影响 | 成立。距离改为页数除以 64 余 40；另加一组测试，专测距离的影响 |
-| A2 | `slots_fmla` 测到的是延迟 | 成立（交付前已换成没有相依的 `fmadd`） |
-| B1 | 每行一个指针时，L1 和 S 档私有 L2 的容量显得大一倍 | 成立。小于 4 MiB 的环每行两个指针 |
-| B2 | `dense_N` 只用到一半的 L1 组 | 成立。改用 reviewer 给出的摆法 |
-| 隐患 | 多线程跑 512 MiB 的测试会耗尽内存 | 成立。`m6_scratch_alloc` 加上限：物理内存的三分之一 |
+| A1 | On P, `load_streams_4_128m` and `_8_128m` actually measure the effect of the distance between the streams | Valid. The distance in pages modulo 64 is now 40; another group of tests was added that measures only the effect of the distance |
+| A2 | `slots_fmla` actually measures a latency | Valid (already replaced before delivery by `fmadd` without dependencies) |
+| B1 | With one pointer per line, the capacities of L1 and of the private L2 on S appear twice as large | Valid. Rings smaller than 4 MiB now have two pointers per line |
+| B2 | `dense_N` uses only half of the L1 sets | Valid. Now uses the layout given by the reviewer |
+| Risk | Running the 512 MiB tests with several threads exhausts the memory | Valid. `m6_scratch_alloc` now has an upper limit: a third of the physical memory |
 
-**复查三**：以上全部关闭；B 级 1 条。reviewer 说明：按下面处理后，A、B 级没有遗留，不需要再测。
+**Third re-review**: all of the above closed; 1 finding of severity B. The reviewer stated that once it is handled as below, nothing of severity A or B is left and no further testing is needed.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| B1 | 新加的 `load_4_streams_apart_*` 的结果取决于同一进程里先跑了哪些测试，正式运行会误报"距离无害" | 成立。删掉这组测试，现象连同 reviewer 的数据记为未解问题 |
-| C | FMA 链推出的调度器容量是等效值；E 档短循环的结束也有代价；内存超限时整个进程退出 | 前两条改了文字；最后一条保留，正式运行的组合都在限度内 |
+| B1 | The result of the new `load_4_streams_apart_*` depends on which tests ran before it in the same process; a formal run would wrongly report that "the distance does no harm" | Valid. This group of tests is deleted; the phenomenon is recorded as an open question, together with the reviewer's data |
+| C | The scheduler capacity derived from FMA chains is an effective value; on E the end of a short loop has a cost, too; when the memory limit is exceeded, the whole process exits | The text is changed for the first two; the last stays as it is, since all combinations in formal runs are within the limit |
 
-## 2026-12-29 第 3 次：kernel 与模型（代码 review）
+## 2026-12-29, review 3: kernels and model (code review)
 
-- **范围**：`kernels/`、`model/`、`memory/mlp.gen.py`、`memory/stream.gen.py`。reviewer 是第三个全新上下文的 agent。
-- **初审结论**：不通过。A 级 4 条，B 级 12 条，C 级 4 条，另有 4 条怀疑。
+- **Scope**: `kernels/`, `model/`, `memory/mlp.gen.py`, `memory/stream.gen.py`. The reviewer was a third agent with a fresh context.
+- **Outcome of the first pass**: not passed. 4 findings of severity A, 12 of severity B, 4 of severity C, and 4 suspicions.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| A1 | `load_streams_K` 测到的是 L1 组冲突 | 成立。各路再错开 5 行 |
-| A2 | SpMV 的随机访问按纯 gather 计价，偏低 | 成立。加"每次随机访问伴随两条 L1 load"的测试，模型改用它 |
-| A3 | 读过的行再写回按新写计价；读写代价不是简单相加 | 成立。加 `update` 测试；新写的代价改由 `copy` 减 `load` 得到 |
-| A4 | S 档的缺失重叠数与地址第 6 位有关，指针都放在行首测不全 | 成立。指针放在行内不规则的位置 |
-| B1 | 数据缺一项 `predict.py` 就崩溃 | 成立。重写，缺什么就说缺什么 |
-| B2 | `fma_rate` 参照了 kernel 的结果，不是纯预测 | 成立。查清 K≥22 变慢的原因、改正测试后，这条规则已删除 |
-| B3 | 有的"两种方法"并不独立 | 成立。L2 延迟只留一种，标未印证；内存延迟的第二种改用窗口测试的基线 |
-| B4 | 拐点判定会跨过缺失的点，或把噪声当拐点 | 成立。限定距离和跳变高度，并在每次启动里分别找 |
-| B5 | 存疑的参数悄悄影响预测 | 成立。逐个标出 |
-| B6 | 有的"上限"不是上限 | 成立。按整个 kernel 合计每类资源再取最大；多路读取的减速只用于行距相同的数组 |
-| B7 | S 档长行 SpMV 的重叠解释不了 | 成立。加了三组测试（相接的 FMA 链、除法之后的 load、固定行长的行尾），模型改用模拟；P、E 档由此得到解释，S 档仍有一部分解释不了，列为未解问题 |
-| B8 | S 档有私有 L2，1 MiB 的数据不在共享 L2 里 | 成立。L2 的 kernel 和参数改到 2–4 MiB |
-| B9 | 三维大网格的三个平面放不进 L1 | 成立。模型加上层条件 |
-| B10 | 行距是 2 的幂的网格慢 3–8% | 成立。行距改为奇数行 |
-| B11 | 内层循环没有对齐，结果带 10–18% 的偶然性 | 成立。生成器让最内层循环从 64 字节边界开始 |
-| B12 | 手写版不是编译器版的上限 | 成立。stencil 不再重复加载；说明里写明手写版的目的是指令序列已知 |
-| C | `cmp` 不占整数寄存器；`ldp q` 等占两个位置；E 档 `stp q`；`gather_64k` | 已改；加 `pipe.slots_*` 测每条指令占几个位置 |
+| A1 | `load_streams_K` actually measures conflicts in the L1 sets | Valid. The streams are now offset by another 5 lines |
+| A2 | The random accesses of SpMV are charged at the cost of a pure gather, which is too low | Valid. Added a test with "two L1 loads beside every random access", which the model now uses |
+| A3 | Writing back a line that has been read is charged as a new write; the costs of reading and writing do not simply add up | Valid. Added the `update` tests; the cost of a new write is now obtained as `copy` minus `load` |
+| A4 | On S, the number of misses that overlap depends on bit 6 of the address; with all pointers at the start of a line the measurement is incomplete | Valid. The pointers are now at irregular positions within the lines |
+| B1 | `predict.py` crashes as soon as one item of the data is missing | Valid. Rewritten; it now says what is missing |
+| B2 | `fma_rate` draws on results of the kernels and is not a pure prediction | Valid. After the cause of the slowdown at K≥22 was found and the test corrected, this rule was deleted |
+| B3 | Some of the "two methods" are not independent | Valid. For the L2 latency only one is kept, marked uncorroborated; for the memory latency the second is now the baseline of the window tests |
+| B4 | The detection of the knee can step across missing points or take noise for a knee | Valid. The distance and the height of the jump are now constrained, and the search is done in each invocation separately |
+| B5 | Doubtful parameters silently affect the predictions | Valid. Each of them is now marked |
+| B6 | Some of the "upper bounds" are not upper bounds | Valid. Each resource is now summed over the whole kernel before the maximum is taken; the slowdown for reading several streams applies only to arrays with the same row pitch |
+| B7 | The overlap in SpMV with long rows on S cannot be explained | Valid. Three groups of tests added (FMA chains one behind the other, loads behind divisions, the ends of rows of fixed length), and the model now uses a simulation; this explains P and E, while part of it remains unexplained on S and is listed as an open question |
+| B8 | S has a private L2; 1 MiB of data is not in the shared L2 | Valid. The kernels and parameters for L2 were changed to 2–4 MiB |
+| B9 | Three planes of a large three-dimensional grid do not fit into L1 | Valid. Layer condition added to the model |
+| B10 | Grids whose row pitch is a power of 2 are 3–8% slower | Valid. The row pitch is now an odd number of lines |
+| B11 | The inner loops are not aligned, which leaves 10–18% of the result to chance | Valid. The generator now starts the innermost loop on a 64-byte boundary |
+| B12 | The hand-written version is not an upper bound for the compiled version | Valid. The stencils no longer load the same data repeatedly; the description now states that the hand-written version is there so that the instruction sequence is known |
+| C | `cmp` does not take an integer register; `ldp q` and others take two places in the pipeline; `stp q` on E; `gather_64k` | Fixed; added `pipe.slots_*`, which measures how many places each instruction takes |
 
-**复查一**（改动之外，reviewer 用自己的短运行把模型从头跑了一遍）：16 条关闭 14 条；A2 只在 E 档关闭，B7 在 S 档未关闭，新增 B 级 1 条，C 级 5 条。
+**First re-review** (besides checking the changes, the reviewer ran the model from scratch on short runs of its own): of 16 findings, 14 are closed; A2 is closed only for E, B7 is not closed for S; 1 new finding of severity B and 5 of severity C.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| A2 | `gather_and_2` 的两条陪伴 load 写整数寄存器，每次随机访问多占两个，P、S 档的重叠数因此偏少，SpMV 的预测偏低 17–37% | 成立。改写向量寄存器，每次随机访问占 3 个整数寄存器，与 SpMV 相同 |
-| B7 | 长行的模型用了"从不跳转"的分支容量，而循环末尾的分支每次都跳转，后者的在途容量小得多 | 成立。加 `incore.window.taken_*`，模型改用它。S 档有两级台阶（约 60 和 116），只用测法给出的 116，不为了吻合去选 60；剩下的差列为未解问题 |
-| 新 B | SME 的 GEMM 按 NEON 的 L2 带宽计价 | 成立（复查期间已改）。流式模式的 kernel 用 `memory.sme.*` 的代价 |
-| C1 | 一次循环有几条 FMA 时，调度器容量的单位不对 | 成立，已改 |
-| C2 | S 档由链推出的调度器容量受向量寄存器数限制 | 成立，写进注释 |
-| C3 | P 档相隔 128 字节的行也会冲突（1.87 对 2.0 条/周期） | 成立，未改；`jacobi2d_l1` 在 P 档约 8% 的误差多半由此而来，写进结果说明 |
-| C4 | 查表缺项时悄悄用邻近的值 | 成立，已改 |
-| C5 | `docs/framework.md` 说只用 `ok` 的数，实际也用了存疑的并标出 | 成立，已改文字 |
+| A2 | The two accompanying loads of `gather_and_2` write integer registers, so that every random access takes two more of them; the number of overlapping misses on P and S is therefore too low, and the predictions for SpMV are 17–37% too low | Valid. They now write vector registers; every random access takes 3 integer registers, as in SpMV |
+| B7 | The model for long rows uses the capacity for branches that are "never taken", but the branch at the end of the loop is taken every time, and far fewer of those can be in flight | Valid. Added `incore.window.taken_*`, which the model now uses. S shows two steps (at about 60 and 116); only the 116 that the method gives is used, 60 is not picked for the sake of a better match; the remaining difference is listed as an open question |
+| New B | GEMM on SME is charged at the L2 bandwidth of NEON | Valid (already fixed during the re-review). Kernels in streaming mode use the costs from `memory.sme.*` |
+| C1 | When a pass of the loop has several FMAs, the unit of the scheduler capacity is wrong | Valid, fixed |
+| C2 | On S, the scheduler capacity derived from the chains is limited by the number of vector registers | Valid, stated in a comment |
+| C3 | On P, rows that are 128 bytes apart conflict as well (1.87 against 2.0 loads per cycle) | Valid, not changed; the error of `jacobi2d_l1` on P, about 8%, most likely comes from this; noted in the description of the results |
+| C4 | When an entry is missing in a table, a neighboring value is used silently | Valid, fixed |
+| C5 | `docs/framework.md` says that only numbers that are `ok` are used; in fact doubtful ones are used too, and marked | Valid, text changed |
 
-之后另加 `kernels/smevector.gen.py`（流式模式的 dot、triad）和相应的模型部分，交同一 reviewer 复查。
+After that, `kernels/smevector.gen.py` (dot and triad in streaming mode) and the corresponding part of the model were added and given to the same reviewer for re-review.
 
-**复查二**：以前的意见全部关闭（S 档长行 SpMV 作为写明的未解问题接受）；新增部分 B 级 1 条，C 级 2 条。
+**Second re-review**: all earlier findings closed (SpMV with long rows on S is accepted as a documented open question); the new part has 1 finding of severity B and 2 of severity C.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| B | E 档的流式 load 与 store 共用通路，时间应相加，模型却取较大者；E 档 `store_32k` 有时慢一半，`triad_l1` 的吻合是碰巧 | 成立。用 `copy` 与 `load`、`store` 的时间之比得到两者并行的程度，加一个"load 加 store"的上限；store 速率改取 64 KB 的 |
-| C1 | triad 用的是乘单个向量的 `fmla`，速率与两组向量相乘的不同 | 成立。加测试 `fmla_za_vgx4_by_vector_ch_8` |
-| C2 | 写入 ZA 与 `fmla` 共用单元，时间应相加 | 成立，已改 |
+| B | On E, streaming loads and stores share a data path, so that their times should be added, but the model takes the larger one; `store_32k` on E is sometimes only half as fast, and the agreement for `triad_l1` is a coincidence | Valid. The ratio of the time of `copy` to the times of `load` and `store` gives the degree to which the two run in parallel, and an upper bound for "loads plus stores" was added; the store rate is now taken at 64 KB |
+| C1 | triad uses the `fmla` that multiplies by a single vector, whose rate differs from that of multiplying two groups of vectors | Valid. Added the test `fmla_za_vgx4_by_vector_ch_8` |
+| C2 | Writing into ZA shares the unit with `fmla`, so that the times should be added | Valid, fixed |
 
-**复查三**：**通过**。C 级 2 条：E 档的 `smevector.triad_l2` 依据的 `copy_4m` 不稳，正式运行里若仍带 `~` 就不引用；`docs/framework.md` 一句话说得比代码做的多，已改。
+**Third re-review**: **passed**. 2 findings of severity C: `smevector.triad_l2` on E rests on `copy_4m`, which is unsteady; if it still carries a `~` in the formal run, it will not be cited. One sentence in `docs/framework.md` claimed more than the code does; fixed.
 
-至此 `core/`、`check/`、`incore/`、`memory/`、`kernels/`、`analysis/`、`model/` 都已通过代码 review，随后做首次提交。
+With this, `core/`, `check/`, `incore/`, `memory/`, `kernels/`, `analysis/` and `model/` have all passed code review. The first commit was made after that.
 
 
-## 2026-12-29 第 4 次：第一轮正式结果（结论 review）
+## 2026-12-29, review 4: formal results of the first round (conclusion review)
 
-- **范围**：提交 `d314938` 的 18 个运行目录。三个全新上下文的 agent 各看一部分：核内参数；内存、多线程与能耗；SME、kernel 与模型。给它们原始结果、测试代码和 `docs/framework.md`，不给任何结论；这一阶段不许测量，需要实验的写成方案，由主 agent 逐个执行。
-- **做法**：先由它们独立得出数值和解释，再与草稿对照。不一致的地方做对照实验，记录在 `docs/notes/2026-12-29-control-experiments.md`（下面写作"实验 N"）。
+- **Scope**: commit `d314938`, 18 run directories. Three agents with fresh contexts looked at one part each: in-core parameters; memory, multi-threading and energy; SME, kernels and model. They were given the raw results, the test code and `docs/framework.md`, but no conclusions. No measurements were allowed at this stage; whatever needed an experiment was written up as a proposal, and the main agent carried out the proposals one by one.
+- **Procedure**: they first derived numbers and explanations independently, which were then compared with the draft. Where the two disagreed, control experiments were done; they are recorded in `docs/notes/2026-12-29-control-experiments.md` ("experiment N" below).
 
-推翻或修正了草稿的意见：
+Findings that overturned or corrected the draft:
 
-| 来源 | 意见 | 裁决与处理 |
+| Source | Finding | Decision and resolution |
 |---|---|---|
-| 核内 | S、P 的"load 队列"480 / 220 多半是重排缓冲的条目数；每个条目最多 7 条指令，最多一条 load 或 store | 成立。用三种新填充检验，两种的预测完全吻合，第三种说明分支可以与 load 或 store 同放一个条目（实验 9）。加进 `window.gen.py`，模型改用它 |
-| 核内 | 浮点延迟不是整数的解释在 S 档没有证据；结果交给别的指令要几个周期没有测到 | 前半成立，补了实验 10：三档都是交给别的运算 3 个周期（FMA 为 4）。加成正式测试 |
-| 核内 | 误预测的代价依赖"正好一半预测错"的假定 | 成立。改变概率再测（实验 11），结论改为 13–17 个周期的范围 |
-| 核内 | S 档的浮点调度器、整数单元数只能写范围或下界 | 成立，照改 |
-| 内存 | 大于 L2 的环没走完一遍就被测了；`random_32m` 在 P 档标为 `ok` 却是冷的 | 成立。框架加上按数据量预热，并在自测里检查；内存部分全部重测 |
-| 内存 | 每次启动的测试次序相同，各次一致不能排除前一个测试的影响 | 成立。第 2 次及以后的启动打乱次序 |
-| 内存 | 写内存的速率集中在两个值上，不能只写一个 | 成立（实验 1），写成两个状态 |
-| 内存 | "S 档 1.5 MB 的 L2 每核私有"没有测过 | 成立。补测两个线程，速率翻倍（实验 14），并列入正式运行 |
-| 内存 | E 档 L2 之外还有一级缓存；草稿说看不出来 | 成立。预热后很清楚（实验 15） |
-| 内存 | 线程多时计数窗口比一块还短；`team-kernels` 途中降频，单线程的值偏低 | 成立。窗口改为 15 ms；各档单独的运行与全部核心的分开，先跑前者 |
-| 内存 | 第一级 TLB 在 P 档只有 128 页（草稿写三档 160–192）；页隔得越远能管的越少 | 成立，已改。加测更远的页距，推出两级的组数和路数（实验 6） |
-| 内存 | 草稿引用的最高带宽带 `~` 或含缓存里的部分 | 成立，改引用状态为 `ok` 的 151 GB/s（10 个线程，读） |
-| 内存 | 能量的绝对值没有参照；SME 是否计入未知 | 前半成立，文档只作比较；后半做了实验 13：计入 |
-| 内存 | `memory/README.md` 说私有 L2 把一行两半分开存，数据不支持 | 成立，已改 |
-| kernel | SME 的矩阵乘每块有固定开销；`l1` 的测试反复更新同一块，`l2` 的列距是 8 KB | 成立（实验 3）。改测试，并加深度 512 和每列占一页的两种 |
-| kernel | S 档长行 SpMV 受跳转分支限制，还是别的 | 实验 4 支持前者，加成正式测试；为什么像只有约 70 条仍未解决 |
-| kernel | 流式模式的 store 先读再写，还是通路本来就慢 | 前者（实验 2）。加 `stnt1d` 的测试和 triad |
-| kernel | L2 里的三维 stencil：预取在平面边界中断，还是每行都有代价 | 后者（实验 5）。模型改用实测的写行代价，S、P 档误差反而变大；机理没有找到，列为未解问题 |
-| kernel | 流式 dot 在内存里有两个状态，哪档更快取决于挑中哪几次 | 成立（实验 2 的末段排除了数组距离）。文档写明没有结论 |
-| kernel | 全部核心一起用时，NEON 的双精度矩阵乘与 SME 相当 | 成立，写进建议 |
-| kernel | 模型的"数据搬运"项对 SpMV 不是上限：编译器版比它还快 | 成立，写进第 7 节 |
+| In-core | The "load queue" of 480 / 220 on S and P is most likely the number of entries of the reorder buffer; each entry holds at most 7 instructions and at most one load or store | Valid. Tested with three new fillers: for two of them the prediction matches exactly, the third shows that a branch can share an entry with a load or store (experiment 9). Added to `window.gen.py`, and the model now uses it |
+| In-core | There is no evidence on S for the explanation of why floating-point latencies are not whole numbers; how many cycles a result takes to reach a different kind of instruction was not measured | The first half is valid; experiment 10 was added: on all three tiers a result takes 3 cycles to reach a different kind of operation (4 for FMA). Made into a regular test |
+| In-core | The cost of a misprediction depends on the assumption that "exactly half are mispredicted" | Valid. Measured again with other probabilities (experiment 11); the conclusion is now a range of 13–17 cycles |
+| In-core | For the floating-point scheduler and the number of integer units on S, only a range or a lower bound can be given | Valid, changed accordingly |
+| Memory | Rings larger than L2 were measured before they had been walked through once; `random_32m` on P is marked `ok` although it is cold | Valid. The framework now warms up according to the amount of data, and the self-check tests this; the whole memory part was measured again |
+| Memory | The tests run in the same order in every invocation, so that agreement between the invocations does not rule out an effect of the preceding test | Valid. From invocation 2 on, the order is shuffled |
+| Memory | The rates of writing to memory cluster around two values; giving only one is not enough | Valid (experiment 1), described as two states |
+| Memory | "The 1.5 MB L2 on S is private to each core" was never tested | Valid. Measured with two threads: the rate doubles (experiment 14); also included in the formal runs |
+| Memory | E has another level of cache beyond L2; the draft says that none can be seen | Valid. It shows clearly after warm-up (experiment 15) |
+| Memory | With many threads, the counting window is shorter than a single chunk; in `team-kernels` the clock frequency dropped during the run, so that the single-thread values are too low | Valid. The window is now 15 ms; runs on a single tier are separate from those on all cores and come first |
+| Memory | The first-level TLB on P covers only 128 pages (the draft says 160–192 for all three tiers); the further apart the pages are, the fewer it covers | Valid, fixed. Larger page distances were measured as well, from which the numbers of sets and ways of both levels were inferred (experiment 6) |
+| Memory | The highest bandwidths cited in the draft carry a `~` or include a part that comes from the caches | Valid; the text now cites a value whose status is `ok`, 151 GB/s (10 threads, reading) |
+| Memory | There is no reference for the absolute values of the energy; whether SME is included is unknown | The first half is valid, and the documentation uses the values for comparison only; for the second half experiment 13 was done: SME is included |
+| Memory | `memory/README.md` says that the private L2 keeps the two halves of a line apart; the data does not support this | Valid, fixed |
+| Kernels | Matrix multiplication on SME has a fixed overhead per tile; the `l1` test updates the same tile again and again, and the column distance in `l2` is 8 KB | Valid (experiment 3). The tests were changed, and two variants added: depth 512, and every column in a page of its own |
+| Kernels | Whether SpMV with long rows on S is limited by taken branches or by something else | Experiment 4 supports the former and was made into a regular test; why the limit looks like only about 70 branches is still open |
+| Kernels | Whether stores in streaming mode read the line before writing it, or the data path is slow in any case | The former (experiment 2). Added tests and a triad that use `stnt1d` |
+| Kernels | Three-dimensional stencil in L2: whether prefetching breaks off at the plane boundaries, or every line has a cost | The latter (experiment 5). The model now uses the measured cost of a written line, which made the errors on S and P larger, not smaller; the mechanism was not found and is listed as an open question |
+| Kernels | Streaming-mode dot on data in memory has two states; which tier is faster depends on which invocations are picked | Valid (the last part of experiment 2 rules out the distance between the arrays). The documentation states that there is no conclusion |
+| Kernels | With all cores in use, double-precision matrix multiplication on NEON is on a par with SME | Valid, included in the recommendations |
+| Kernels | The "data movement" term of the model is not an upper bound for SpMV: the compiled version is even faster than that | Valid, stated in section 7 |
 
-其余数值没有发现与草稿矛盾的地方。没有需要用户裁决的分歧。
+For the remaining numbers, nothing was found that contradicts the draft. There was no disagreement that the user had to decide.
 
-## 2026-12-29 第 5 次：第二轮改动（代码 review）
+## 2026-12-29, review 5: changes for the second round (code review)
 
-- **范围**：`d314938` 之后的全部改动。两个全新上下文的 agent 同时进行：一个看 `core/`、自测和 `docs/framework.md`，一个看测试、kernel 和模型。只给代码、改动和 `docs/framework.md`，不给数字和预期。
-- **初审结论**：都不通过。
+- **Scope**: all changes since `d314938`. Two agents with fresh contexts worked in parallel: one on `core/`, the self-check and `docs/framework.md`, the other on the tests, kernels and model. They were given only the code, the changes and `docs/framework.md`, no numbers and no expectations.
+- **Outcome of the first pass**: neither part passed.
 
-**测试、kernel 与模型**：B 级 6 条，C 级 7 条，全部成立并已改。
+**Tests, kernels and model**: 6 findings of severity B, 7 of severity C, all valid and fixed.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| B1 | 重排缓冲的两种测法每个条目都恰好一条 load，同样大小的 load 队列也能解释，不算互相印证 | 第二种换成"1 条 load + 7 条 `nop`"，每组占两个条目 |
-| B2 | 陪伴随机访问的加法多占整数寄存器，分不清限制来自哪里 | 换成写浮点寄存器的加法，结论的推理也改写 |
-| B3 | 按列访问的步长 128、512 行是页的整数倍，混进了地址冲突 | 步长改为奇数行；128 和 512 单列为一种情形 |
-| B4 | 矩阵乘的说明里没有写 C 的列距，新旧结果分不开 | 写进 `what` |
-| B5 | 测写行代价的循环在 S 档接近带宽上限 | 每个向量加载 8 次；读行代价仍用 4 次的循环（复查时按 kernel 实际的 load 次数定） |
-| B6 | 说明里写错了受限的结构 | 改成"load 队列和重排缓冲" |
-| C1–C7 | 条目的规则应为"load 或 store 开始一个新条目"；一处存疑标记丢失；几处数字缺档位和日期；S 档私有 L2 确实把一行两半分开存 | 已改，规则和标记各加了单元测试 |
+| B1 | Both methods for the reorder buffer have exactly one load in every entry; a load queue of the same size would explain them as well, so they do not corroborate each other | The second now uses "1 load + 7 `nop`", where each group takes two entries |
+| B2 | The adds that accompany the random accesses take additional integer registers, so that one cannot tell where the limit comes from | Replaced by adds that write floating-point registers; the reasoning behind the conclusion was rewritten as well |
+| B3 | In the walks down a column, the strides of 128 and 512 lines are whole multiples of the page size, which brings in address conflicts | The strides are now odd numbers of lines; 128 and 512 are listed separately, as a case of their own |
+| B4 | The description of the matrix multiplication does not state the column distance of C, so that old and new results cannot be told apart | Now stated in `what` |
+| B5 | On S, the loop that measures the cost of a written line comes close to the bandwidth limit | Every vector is now loaded 8 times; the cost of a line that is read still comes from the loop with 4 (decided in the re-review according to the actual number of loads in the kernels) |
+| B6 | The description names the wrong limiting structure | Changed to "load queue and the reorder buffer" |
+| C1–C7 | The rule for entries should read "a load or a store begins a new entry"; in one place the mark for doubtful values is lost; some numbers lack the tier and the date; the private L2 on S does keep the two halves of a line apart | Fixed; a unit test was added for the rule and another for the mark |
 
-复查一：通过，另有 4 条 C 级建议，照改；复查二：**通过**。
+First re-review: passed, with 4 suggestions of severity C, which were adopted. Second re-review: **passed**.
 
-**框架**：A 级 1 条，B 级 5 条，C 级 4 条，全部成立并已改。
+**Framework**: 1 finding of severity A, 5 of severity B, 4 of severity C, all valid and fixed.
 
-| 编号 | 意见 | 处理 |
+| No. | Finding | Resolution |
 |---|---|---|
-| A1 | 只写不读的循环头 0.1–0.2 秒快一倍，默认的样本数测到的是开头，状态却是 `ok` | 大数组也预热，最多 0.3 秒；文档写明测到的是持续的速度 |
-| B1 | 新加的自测在 S、P 档查不出预热失效：环没有真正变冷，第二轮又把冷的结果盖掉 | 写完大块内存后再读一遍，只测一轮；去掉预热后三档都失败 |
-| B2 | 预热按申请的内存截止在 96 MiB，有的测试申请得多、走得少 | 取消截止，改为封顶 0.3 秒；故意缺失的测试由 setup 声明不预热 |
-| B3 | 每 MiB 3 ms 在 E 档 `background` 模式不够走两遍 | 改为 6 ms |
-| B4 | 重新预热的上限实际是 10 倍，E 档一个测试要多花几秒 | 改为 3 倍，带回数据每次至多 10 ms |
-| B5 | 预热规则不同的结果会被悄悄合并 | 规则写进 `run` 记录，不同就拒绝合并 |
-| C1–C4 | 记录的是计划时间不是实际时间；多线程和 `refchain` 的差别没有写明 | 已改 |
+| A1 | Loops that write without reading are twice as fast in the first 0.1–0.2 s; with the default number of samples this beginning is what gets measured, yet the status is `ok` | Large arrays are now warmed up too, for at most 0.3 s; the documentation states that what is measured is the sustained speed |
+| B1 | On S and P the new self-check does not detect a failing warm-up: the ring does not really become cold, and the second round then overwrites the cold result | The large block of memory is now read once more after it is written, and only one round is measured; with the warm-up removed, the check fails on all three tiers |
+| B2 | The warm-up has a cutoff at 96 MiB of allocated memory, but some tests allocate much and walk through little | The cutoff is gone; instead the warm-up is capped at 0.3 s; tests that miss on purpose declare in their setup that they are not warmed up |
+| B3 | On E in `background` mode, 3 ms per MiB is not enough for two passes | Now 6 ms |
+| B4 | The upper limit for warming up again is in fact 10 times the wanted time, so that one test on E takes several seconds longer | Now 3 times; bringing the data back takes at most 10 ms each time |
+| B5 | Results with different warm-up rules are combined silently | The rules are written into the `run` record; combining results with different rules is refused |
+| C1–C4 | The time recorded is the planned one, not the actual one; the differences for multi-threading and `refchain` are not stated | Fixed |
 
-复查一：框架部分通过，但发现编译出来的 kernel 速度随它在程序里的地址变（S 档 SpMV 1.42 对 0.93），每次启动用同一个程序所以看不出来。编译时加 `-falign-functions=64`；另改正一个并没有测到目标的单元测试。复查二：**通过**。随后提交 `ef2064a`，在它上面做第二轮正式运行。
+First re-review: the framework part passed, but it turned out that the speed of a compiled kernel changes with its address in the program (SpMV on S: 1.42 against 0.93), which does not show because every invocation uses the same program. The kernels are now compiled with `-falign-functions=64`; a unit test that did not in fact test its target was corrected as well. Second re-review: **passed**. This was followed by commit `ef2064a`, on which the second round of formal runs was made.
 
-## 2026-12-29 第 6 次：第二轮正式结果（结论 review）
+## 2026-12-29, review 6: formal results of the second round (conclusion review)
 
-- **范围**：提交 `ef2064a` 的 23 个运行目录。又是三个全新上下文的 agent：核内参数；内存与多线程；kernel、SME、能耗与模型。给原始结果、测试代码和 `docs/framework.md`，不给任何结论，也不许测量。
-- **结果**：主要数值与草稿一致，没有需要用户裁决的分歧。能用实验回答的五个问题做了对照实验（`docs/notes/2026-12-29-control-experiments.md` 第 17–21 节）。
+- **Scope**: commit `ef2064a`, 23 run directories. Again three agents with fresh contexts: in-core parameters; memory and multi-threading; kernels, SME, energy and model. They were given the raw results, the test code and `docs/framework.md`, but no conclusions, and were not allowed to measure.
+- **Result**: the main numbers agree with the draft, and there was no disagreement that the user had to decide. For the five questions that an experiment could answer, control experiments were done (`docs/notes/2026-12-29-control-experiments.md`, sections 17–21).
 
-| 来源 | 意见 | 裁决与处理 |
+| Source | Finding | Decision and resolution |
 |---|---|---|
-| 核内 | E 档 store 队列可能差一倍：相邻的 8 字节 store 会合并 | 成立（实验 19）：约 57 项，不是 110。文档已改；测试的填充以后要换 |
-| 核内、kernel | S 档跳转分支的 114 条解释不了长行 SpMV：也许条件跳转的上限更低，也许后变址 load 多占条目 | 两种解释都不成立（实验 17、18）。仍是未解问题 |
-| 核内 | S 档停顿之后用 SME 的代价像是定时，可能取决于电源状态 | 成立（实验 21）：另一个 S 核忙着时与 P 档相同 |
-| 核内 | `loop_N` 的 1 周期下限来自循环计数器，不说明跳转的速率 | 成立，改文字；S 档每周期能过 2 条跳转 |
-| 核内 | 重排缓冲可以推出组织方式：每项最多 7 条，load、store 起新项，分支结束一项。reviewer 的模拟按此重现了整条曲线，得到 478 / 220 / 152 项 | 采纳。正式参数表用自己的测法，475 / 217 / 150 |
-| 核内 | "推迟的 load"与"缓存缺失"两种测法填充相同，不能互相证明台阶属于哪种资源 | 成立，写明"印证"在这里的含义 |
-| 内存 | `stride_*` 的结果也可能来自留在 L2 里的相邻行，不能证明有步长预取 | 不成立（实验 20）。同一实验发现 S、P 档对步长 12、24、48 效果差得多 |
-| 内存 | P 档 L2 的多个状态大多是落在哪个核 | 部分成立：核之间带宽差一成、页表缺失 34–46 个周期，次次相同；`dot` 的三个值与核无关，仍未解决 |
-| 内存 | 写内存的慢状态"先读再写"有反证 | 成立，写明是推断并列出反证 |
-| 内存 | 12 个线程的合计偏高几个百分点 | 成立，文档写"约 150 GB/s"（8 到 12 个线程 148–153），并写明误差 |
-| 内存 | 4 MB 的环含第一级 TLB 缺失，直接当 L2 延迟偏高 | 成立，另给扣除后的数 |
-| kernel | SME 的"L1"数字不代表一次小调用 | 成立，补上保本长度的推算 |
-| kernel | NEON 的流式 kernel，数据在 L2 里只比在内存里快 0–10% | 成立，写成一条建议 |
-| kernel | `rows_random_l1` 只有 128 行，行长被预测器记住 | 成立，写进说明 |
-| kernel | S 档跑密集的 kernel 时时钟会掉，GFLOPS 有波动 | 成立，写进说明 |
-| kernel | 模型不是严格的下界；有的参数测试是照 kernel 的形状设计的 | 成立，写进模型的说明 |
-| kernel | 有几次运行开始时系统负载很高，来源不明 | 不成立：夜里没有人用电脑时，同样的测试之后负载也一样高；这一轮期间屏幕一直关着 |
-| kernel | 注释说 8 KiB 列距慢 2–3 倍，没有对应的结果 | 不成立：注释说的是存取结果块的时间（约 50 → 137 个周期），见实验 3 |
+| In-core | The store queue on E may be off by a factor of two: neighboring 8-byte stores are merged | Valid (experiment 19): about 57 entries, not 110. The documentation is corrected; the filler of the test is to be replaced later |
+| In-core, kernels | The 114 taken branches on S do not explain SpMV with long rows: perhaps the limit for conditional taken branches is lower, perhaps post-index loads take more entries | Neither explanation is valid (experiments 17 and 18). Still an open question |
+| In-core | On S, the cost of using SME after a pause looks like a fixed time; it may depend on the power state | Valid (experiment 21): while the other S core is busy, it is the same as on P |
+| In-core | The lower limit of 1 cycle in `loop_N` comes from the loop counter and says nothing about the rate of taken branches | Valid, text changed; S can handle 2 taken branches per cycle |
+| In-core | The organization of the reorder buffer can be inferred: at most 7 instructions per entry, a load or a store begins a new entry, a branch ends one. The reviewer's simulation reproduces the whole curve on this basis and gives 478 / 220 / 152 entries | Accepted. The formal parameter table uses our own method, 475 / 217 / 150 |
+| In-core | The two methods "late load" and "cache miss" use the same fillers and cannot prove for each other which resource a step belongs to | Valid; what "corroborated" means here is now stated |
+| Memory | The results of `stride_*` could also come from neighboring lines that stayed in L2, so they do not prove that there is stride prefetching | Not valid (experiment 20). The same experiment showed that on S and P prefetching works much less well for strides of 12, 24 and 48 |
+| Memory | The several states of L2 on P are mostly a matter of which core the thread lands on | Partly valid: from core to core the bandwidth differs by a tenth and a TLB miss costs 34–46 cycles, the same every time; the three values of `dot` have nothing to do with the core and remain unexplained |
+| Memory | There is evidence against "reads the line before writing it" for the slow state of writing to memory | Valid; now stated to be an inference, with the evidence against it listed |
+| Memory | The total for 12 threads is a few percentage points too high | Valid; the documentation says "about 150 GB/s" (8 to 12 threads: 148–153) and states the error |
+| Memory | The 4 MB ring includes first-level TLB misses; taken directly as the L2 latency, it is too high | Valid; the number after subtracting them is given as well |
+| Kernels | The "L1" numbers for SME do not represent a single small call | Valid; an estimate of the break-even length was added |
+| Kernels | With their data in L2, NEON streaming kernels are only 0–10% faster than in memory | Valid, written up as a recommendation |
+| Kernels | `rows_random_l1` has only 128 rows, and the predictor remembers the row lengths | Valid, stated in the description |
+| Kernels | When compute-intensive kernels run on S, the clock frequency drops and the GFLOPS fluctuate | Valid, stated in the description |
+| Kernels | The model is not a strict lower bound; some of the parameter tests are designed after the shape of the kernels | Valid, stated in the description of the model |
+| Kernels | A few runs started under a high system load of unknown origin | Not valid: at night, with nobody using the computer, the load is just as high after the same tests; the screen was off all the time during this round |
+| Kernels | A comment says that a column distance of 8 KiB is 2–3 times slower, but there is no result to support it | Not valid: the comment is about the time to load and store the result tile (about 50 → 137 cycles), see experiment 3 |
 
-**文档核对。** 文档写完后，另外两个全新上下文的 agent 对照原始数据逐句核对（一个看 `docs/results.md` 第 1–5 节，一个看第 6–10 节、对照实验第 17–22 节、README 和计划）。约 1,300 格表格全部重算无误；正文提出 40 多条意见，经复核后都已修改，再交回两人复查一次，剩下的二十来处也已改完。改动结论的几条：
+**Check of the documentation.** After the documentation was written, two other agents with fresh contexts checked it sentence by sentence against the raw data (one took `docs/results.md`, sections 1–5; the other took sections 6–10, sections 17–22 of the control experiments, the README and the plan). All table cells, about 1,300, were recomputed and found correct. On the text, more than 40 findings were raised; after verification the text was changed for all of them and given back to the two agents for one re-review, and the remaining twenty or so places have been corrected as well. Those that changed conclusions:
 
-| 意见 | 处理 |
+| Finding | Resolution |
 |---|---|
-| S 档跳转分支在 57 条处的"第一级台阶"是测法的产物：各种填充在三档上都在容量的一半处有这个小台阶 | 成立，用正式结果复核过。S 档的上限就是 114 条；据此做的推断删掉 |
-| "S、P 档只认 2 的幂的步长"说过头：3 和 6 也有效 | 成立，改为只列出测到的步长 |
-| `stnt1d` 在 L2 里"像是把数据直接写到内存"：填充仍有 167 GB/s，超过内存带宽 | 成立，删掉这个推断；数字也改正 |
-| "普通的流式写先把整行读进来"对 E 档不成立 | 成立，只对 S、P 档保留，标为推断 |
-| 内存里的 triad，E 档用 SME 比 NEON 快 | 成立，补上 |
-| `sum`、`dot` 用 8 个累加器就到顶 | 成立，改写建议 |
-| "以周期计的数与频率无关"对内存不成立 | 成立，改写读法 |
-| 多线程时 stencil 降频很多 | 成立，写明 |
+| The "first step" at 57 taken branches on S is an artifact of the method: on all three tiers, the various fillers all show this small step at half the capacity | Valid, verified with the formal results. The limit on S is 114; the inference drawn from the step was deleted |
+| "S and P recognize only strides that are powers of 2" goes too far: 3 and 6 work, too | Valid; now only the strides that were measured are listed |
+| `stnt1d` on data in L2 "seems to write the data straight to memory": the fill still reaches 167 GB/s, more than the memory bandwidth | Valid, inference deleted; the number was corrected as well |
+| "Ordinary streaming stores read the whole line first" does not hold for E | Valid; kept only for S and P, marked as an inference |
+| For triad on data in memory, SME is faster than NEON on E | Valid, added |
+| `sum` and `dot` already reach their maximum with 8 accumulators | Valid, recommendation rewritten |
+| "Numbers in cycles do not depend on the clock frequency" does not hold for memory | Valid, the instructions for reading the numbers were rewritten |
+| With several threads, the clock frequency drops a lot for the stencils | Valid, now stated |

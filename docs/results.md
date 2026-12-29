@@ -1,139 +1,139 @@
-# 结果：Apple M6 的参数、HPC kernel 与模型
+# Results: parameters, HPC kernels and model of the Apple M6
 
-被测机器：`Mac18,1`，Apple M6，16 GB，macOS 27.0（26A8425）。测量日期 2026-12-29，代码版本 `ef2064a`（原始结果里记的是整理历史之前的编号 `085d266`，对照见 `results/README.md`）。数字由脚本从 `results/` 下的原始结果填入（清单见第 10 节）；注明"对照实验 N"的除外，那些出自 `docs/notes/2026-12-29-control-experiments.md` 的第 N 节，是为回答某个问题临时做的小实验，不是正式结果。正式测量做了两轮，本文只用第二轮。代码和结论都请没有参与的 agent 独立审过，文中的 reviewer 指他们，意见和处理见 `docs/review-log.md`。
+Machine: `Mac18,1`, Apple M6, 16 GB, macOS 27.0 (26A8425). Measured on 2026-12-29 with the code of commit `ef2064a` (the raw results record `085d266`, its id before the history was tidied up; `results/README.md` lists both). A script fills in the numbers from the raw results in `results/` (section 10 lists the runs). The exceptions are statements marked "control experiment N": they come from section N of `docs/notes/2026-12-29-control-experiments.md`, small experiments made to answer one question, and are not formal results. There were two rounds of formal measurements; this document uses only the second. The code and the conclusions were reviewed by independent agents that had no part in writing them; "reviewer" below means one of these. Their findings and how each was resolved are in `docs/review-log.md`.
 
-读法：
+How to read the numbers:
 
-- S、P、E 是三档核心（Super、Performance、Efficiency）。数据在缓存里时，以周期计的数与频率无关；到了内存就不是这样，要看 ns 和 GB/s。E 档的内存、SME、kernel 测试都让它跑在 2.94 GHz：用占位线程占满别的核，把测试线程挤到 E 核上（`fill` 模式）。
-- 每个测试在每档上启动 5 次，取各次的中位数。
-- `~`：各次启动之间或样本之内相差超过门限（核内 2%，内存与多线程 5%），只能看趋势；给出的是状态正常的那几次的中位数，不一定是最常见的状态。以周期计的列看周期数，ns、GB/s、GFLOPS 的列看时间。
-- 正式测量时电脑没有人用。别的程序开着会有多大影响，见对照实验 22：以周期计的核内结果几乎不变，内存带宽会明显偏低。
-- **未印证**：只有一种测法，或两种测法不一致，或其中一种带 `~`。参数表逐项注明。
-- "测到"的和"推断"的分开写；引用别人的数据时注明来源。
+- S, P and E are the three tiers of cores (Super, Performance, Efficiency). While the data are in the caches, numbers in cycles do not depend on the clock. In memory they do; look at ns and GB/s there. The memory, SME and kernel tests run the E tier at 2.94 GHz: spinner threads occupy all other cores and push the measuring thread onto an E core (`fill` mode).
+- Every test is invoked 5 times on every tier; the number is the median over the invocations.
+- `~`: the invocations, or the samples within one, are further apart than the limit (2% in the core, 5% for memory and threads), so that the number shows only the trend. It is the median of the invocations whose status is ok, which is not always the most frequent state. Columns in cycles are judged by the cycles, columns in ns, GB/s and GFLOPS by the time.
+- Nobody used the computer during the formal measurements. Control experiment 22 shows how much other running programs matter: results in cycles from within the core hardly change, memory bandwidth comes out clearly too low.
+- **Uncorroborated**: there is only one way to measure it, or two ways disagree, or one of them has a `~`. The parameter table marks this for every entry.
+- What was measured and what is inferred are kept apart; data of others are quoted with their source.
 
-## 1. 摘要
+## 1. Summary
 
-### 1.1 三档核心一览
+### 1.1 The three tiers at a glance
 
 | | S | P | E |
 |---|---|---|---|
-| 管线宽度（指令/周期） | 10 | 7 | 6 |
-| 128 位浮点单元；NEON 双精度峰值 | 4；16 flop/周期 | 3；12 | 3；12 |
-| 每周期 128 位 load / store / 合计 | 3 / 2 / 4 | 2 / 2 / 3 | 2 / 1 / 2 |
-| 双精度外积 `fmopa`（每条 128 flop） | 1/周期 | 1/周期，与 S 共用单元 | 0.25/周期 |
-| 重排缓冲的条目数，每个最多 7 条指令（推断） | 475 | 217 | 150 |
-| 普通代码的在途指令数（下界） | 1,176 | 648 | 344 |
-| 重叠的内存访问 | 31.5 | 27.3 | 23.2 |
-| L1D | 128 KB，3 周期 | 64 KB，3 周期 | 96 KB，3 周期 |
-| L2 | 每核私有约 1.5 MB，12.1 周期；与 P 共用 20 MB，约 27 周期 | 与 S 共用 20 MB，约 27 周期 | 6 个核共用 8 MB，约 16 周期 |
-| L2 之外还有一级（推断是系统级缓存） | 32 MB 的环约 23 ns | 约 30 ns | 12 MB 的环约 26 ns |
-| 内存延迟（256 MB 随机，含 TLB 缺失） | 85.8 ns | 91 ns | 91.1 ns |
-| 单核读内存（512 MB，NEON） | 98.5 GB/s | 94.1 GB/s | 41.5 GB/s |
-| 时钟 | 单核 4.58 或 4.79 GHz | 单核 4.51 GHz | 2.94 GHz |
-| 12 个核一起跑时；用 SME 时 | 4.48；4.42 | 4.48；4.42 | 2.94；2.94 |
+| Pipeline width (instructions/cycle) | 10 | 7 | 6 |
+| 128-bit floating-point units; NEON double-precision peak | 4; 16 flop/cycle | 3; 12 | 3; 12 |
+| 128-bit loads / stores / both per cycle | 3 / 2 / 4 | 2 / 2 / 3 | 2 / 1 / 2 |
+| Double-precision outer product `fmopa` (128 flop each) | 1/cycle | 1/cycle, unit shared with S | 0.25/cycle |
+| Entries of the reorder buffer, up to 7 instructions each (inferred) | 475 | 217 | 150 |
+| Ordinary instructions in flight (lower bound) | 1,176 | 648 | 344 |
+| Memory accesses that overlap | 31.5 | 27.3 | 23.2 |
+| L1D | 128 KB, 3 cycles | 64 KB, 3 cycles | 96 KB, 3 cycles |
+| L2 | about 1.5 MB private to each core, 12.1 cycles; 20 MB shared with P, about 27 cycles | 20 MB shared with S, about 27 cycles | 8 MB shared by 6 cores, about 16 cycles |
+| One more level behind L2 (inferred: the system-level cache) | ring of 32 MB: about 23 ns | about 30 ns | ring of 12 MB: about 26 ns |
+| Memory latency (256 MB in random order, TLB misses included) | 85.8 ns | 91 ns | 91.1 ns |
+| One core reading memory (512 MB, NEON) | 98.5 GB/s | 94.1 GB/s | 41.5 GB/s |
+| Clock | one core 4.58 or 4.79 GHz | one core 4.51 GHz | 2.94 GHz |
+| With all 12 cores at work; with SME | 4.48; 4.42 | 4.48; 4.42 | 2.94; 2.94 |
 
-各级缓存和内存的延迟、重叠的内存访问只有一种测法或有波动，按本项目的规则算"未印证"，见第 2 节的表。
+The latencies of the caches and of memory and the number of overlapping accesses were measured in one way only or vary, so that they count as "uncorroborated" by the rules of this project; see the table in section 2.
 
-### 1.2 对写 HPC 代码的含义
+### 1.2 What this means for HPC code
 
-没有特别说明的都是单线程，数字出自正式运行。
+Everything is for one thread unless stated otherwise; the numbers come from the formal runs.
 
-**矩阵单元（SME）**
+**The matrix unit (SME)**
 
-1. **矩阵乘用 SME 的外积，并且把块做深。** 一个 S 核的双精度微内核：深度 128 时 522 GFLOPS，深度 512 时 559 GFLOPS，NEON 是 72 GFLOPS。每换一个结果块有固定开销，双精度约 50 个周期，单精度约 110 个，做深才能摊掉。结果矩阵相邻两列的距离不要正好是 8 KB 的倍数：多错开一个缓存行（128 字节），深度 128 时双精度快 16%，单精度快 23%（对照实验 3）。
-2. **SME 只要一个线程。** S、P 的 6 个核共用一个单元：一个 S 线程 517 GFLOPS，两个 522，六个核一起 502。E 的 6 个核另有一个单元，速度约为六分之一；E 档上 3 个线程用 NEON（104 GFLOPS）就超过它了（第 6 节）。
-3. **整颗芯片都空着时，双精度矩阵乘用 NEON 也差不多快。** 12 个核一起用 NEON 是 553 GFLOPS；一个 S 线程用 SME（深度 512）是 559 GFLOPS，两个单元合计 591 GFLOPS（深度 128）。SME 的好处是只占一两个核，而且每个浮点运算用的能量只有 NEON 的约 0.16 倍（S 档，第 7 节）。
-4. **向量 kernel 用不用 SME，看数据在哪里。** 数据在 L2 里时很值得：单元直接读 L2，每周期约 250 字节，dot 是 136 对 15.8 GFLOPS（SME 对 NEON），triad 是 60.7 对 11.5。数据在内存里时瓶颈是带宽，只有纯读和纯写还有好处：dot 18.3 对 15.4 GFLOPS，填充用 `stnt1d` 是 148 对 68.4 GB/s。S、P 档在内存里做 copy 和 triad 用 NEON 就好，又快又稳：流式模式下普通的 store 慢两到四成，`stnt1d` 时快时慢；E 档的 triad 相反，用 SME 是 5.18 对 4.34 GFLOPS。数据在 L2 里时不要用 `stnt1d`：S、P 档的填充慢四成，copy 慢一半到三分之二。运算必须经 ZA 成组地做：只在 512 位向量寄存器上算，每周期只有 0.25 条。
-5. **不要为很小的工作进出流式模式。** 停顿超过约 400 个周期再用，单元要重新唤醒，进出一次的代价从约 160 个周期涨到 P 约 725、E 约 612 个；S 档在另一个 S 核空闲时要 2,100–3,500 个（停顿 500 到 1 万个周期），忙着时约 710–810 个（对照实验 21）。按这个代价推算，数据已在缓存里的 dot 要多长才划算：紧接着上一次用，S / P / E 约 600 / 350 / 320 个元素；停顿之后再用，约 3,000–8,000 / 1,800 / 1,700 个（没有算归约，也没有直接测过）。
+1. **Use SME outer products for matrix multiplication, and make the blocks deep.** A double-precision micro-kernel on one S core reaches 522 GFLOPS at a depth of 128 and 559 GFLOPS at a depth of 512; NEON reaches 72 GFLOPS. Every change to another block of the result has a fixed cost, about 50 cycles in double and about 110 in single precision, and only depth spreads it out. Do not let two neighboring columns of the result be an exact multiple of 8 KB apart: with one more cache line (128 bytes) between them, a depth of 128 is 16% faster in double and 23% faster in single precision (control experiment 3).
+2. **One thread is enough for SME.** The 6 cores of S and P share one unit: one S thread reaches 517 GFLOPS, two reach 522, all six cores together 502. The 6 E cores have another unit, about a sixth as fast; on E, 3 threads with NEON (104 GFLOPS) already exceed it (section 6).
+3. **When the whole chip is free, NEON is about as fast for double-precision matrix multiplication.** 12 cores with NEON reach 553 GFLOPS; one S thread with SME (depth 512) reaches 559 GFLOPS, both units together 591 GFLOPS (depth 128). The advantage of SME is that it occupies only one or two cores and needs only about 0.16 times the energy per flop of NEON (S tier, section 7).
+4. **For vector kernels, it depends on where the data are.** With data in L2, SME pays off well: the unit reads L2 directly at about 250 bytes per cycle, and a dot product reaches 136 against 15.8 GFLOPS (SME against NEON), a triad 60.7 against 11.5. With data in memory the bandwidth is the limit, and only pure reading and pure writing still gain: dot 18.3 against 15.4 GFLOPS, a fill with `stnt1d` 148 against 68.4 GB/s. For copy and triad in memory, stay with NEON on S and P, which is fast and steady: ordinary stores in streaming mode are 20% to 40% slower, and `stnt1d` is sometimes fast and sometimes slow. A triad on E is the opposite, 5.18 with SME against 4.34 GFLOPS. Do not use `stnt1d` for data in L2: on S and P a fill is 40% slower and a copy half to two thirds slower. The arithmetic has to go through ZA in groups of vectors: on the 512-bit vector registers alone the rate is only 0.25 operations per cycle.
+5. **Do not enter and leave streaming mode for tiny pieces of work.** After a pause of more than about 400 cycles the unit has to wake up again, and one visit then costs about 725 cycles on P and about 612 on E instead of about 160; on S it is 2,100–3,500 while the other S core is idle (after pauses of 500 to 10,000 cycles) and about 710–810 while it is busy (control experiment 21). From these costs one can estimate how long a dot product of cached data has to be before SME pays: about 600 / 350 / 320 elements on S / P / E right after the last use, and about 3,000–8,000 / 1,800 / 1,700 after a pause (the final reduction is not included, and this was not measured directly).
 
-**循环怎么写**
+**How to write loops**
 
-6. **归约要用足累加器。** `sum` 和 `dot` 用 8 个向量累加器就到顶，再多就受 load 的限制；浮点运算更多的循环要做满浮点单元，S 档要 16 个，P、E 档 12 个左右（第 2 节的表）。两个编译器（clang 14 和 23）对 `sum`、`dot` 都只用 4 个，数据在 L1 内时 `sum` 只有手写 16 个累加器版本的约 0.47（S）、0.78（P）、0.81（E）倍。
-7. **循环体很短的循环要展开；在 S、P 档上，哪怕累加器个数不变也有用。** 循环每转一圈至少要 1 个周期，循环末尾跳转的分支同时在途的也有限（S 114、P 58、E 54 条）。每行 64 个非零元的 SpMV 只用一个和：每次循环处理一个非零元时，每周期 0.668 / 0.509 / 0.49 个（S / P / E）；处理两个时 0.915 / 0.583 / 0.487；处理四个并拆成 4 个部分和时 0.97 / 0.646 / 0.646。编译器版（clang 23，两个部分和，下标和值用成对的 load）是 1.42 / 0.952 / 0.82。
-8. **只写不读的循环（填充、初始化）只有内存带宽的一半；在 S、P 档上，每次循环前进不要超过 128 字节。** 持续写内存，S、P 档都是约 68.4 GB/s，只有头 0.1–0.2 秒能到两倍（对照实验 1）。每次前进 256 字节更慢，S 34.9、P 28.6 GB/s。有读有写的循环没有"先快后慢"的现象，但 copy 每次前进 256 字节同样慢两成多。
-9. **相邻的 load 不要相隔 256 字节的整数倍，P 档上 128 字节的也不要。** 严格按这个间隔取数，每周期只能做 1 条（平时 S 为 3 条，P、E 为 2 条），例如从结构体数组里只取一个字段。网格的两行相隔 2 的幂个字节时也会撞，但乱序执行能错开大部分：4 行同时读，每周期从 3 降到 2.73（S）、从 2 降到 1.81（P）和 1.92（E）。每行多错开 64 字节就基本恢复（2.99 / 1.98 / 2）。
+6. **Give reductions enough accumulators.** `sum` and `dot` reach their maximum with 8 vector accumulators; beyond that the loads are the limit. Loops with more arithmetic need 16 on S and about 12 on P and E to keep the floating-point units busy (table in section 2). Both compilers (clang 14 and 23) use only 4 for `sum` and `dot`; with data in L1 their `sum` reaches only about 0.47 (S), 0.78 (P) and 0.81 (E) of the hand-written version with 16.
+7. **Unroll loops with a very short body; on S and P this helps even with the same number of accumulators.** A pass of a loop takes at least 1 cycle, and the number of taken branches in flight at the end of the loop is limited too (S 114, P 58, E 54). SpMV with 64 nonzeros per row and a single sum processes 0.668 / 0.509 / 0.49 nonzeros per cycle (S / P / E) with one nonzero per pass, 0.915 / 0.583 / 0.487 with two, and 0.97 / 0.646 / 0.646 with four and 4 partial sums. The compiled version (clang 23, two partial sums, pair loads for indices and values) reaches 1.42 / 0.952 / 0.82.
+8. **Loops that only write (fills, initialization) get half the memory bandwidth; on S and P they should not advance by more than 128 bytes per pass.** Sustained writes to memory run at about 68.4 GB/s on both S and P; only the first 0.1–0.2 seconds reach twice that (control experiment 1). Advancing by 256 bytes per pass is slower still: 34.9 GB/s on S and 28.6 on P. Loops that read and write do not start fast and slow down, but a copy that advances by 256 bytes per pass is also more than 20% slower.
+9. **Neighboring loads should not be a multiple of 256 bytes apart, and on P not a multiple of 128 bytes either.** Loads with exactly this distance run at only 1 per cycle (normally 3 on S, 2 on P and E), for example when one field is read from an array of structures. Two grid rows that are a power of two of bytes apart collide as well, but out-of-order execution hides most of it: reading 4 rows side by side drops from 3 to 2.73 loads per cycle on S, and from 2 to 1.81 on P and 1.92 on E. Another 64 bytes per row nearly restore the rate (2.99 / 1.98 / 2).
 
-**内存**
+**Memory**
 
-10. **内存带宽两个核就用满了。** 一个 S 核读 99.8 GB/s，两个 146 GB/s，全部核心也只有约 150 GB/s。内存里的 triad 一个线程就到顶，copy 两个线程，二维 stencil 两三个，三维 stencil 四个左右；SpMV 用上全部核心还能再多一些，因为限制它的是能重叠多少次缺失。
-11. **单线程的流式循环，分块到 L2 几乎没有用。** 除了 `sum`，NEON 的流式 kernel 数据在 L2 里比在内存里最多快 10%，有几个反而更慢：同时读两条流时，一个 S 核从内存取数（125 GB/s）已经接近它从 L2 取数的速度（136 GB/s）。线程多了才有用：L2 的带宽随核数增长，内存的不会。4 个线程（2 个 S、2 个 P）做 L2 里的 dot 合计 435 GB/s，内存总共只有约 150。
-12. **沿列访问得不到预取的好处。** 每个缓存行只取一个数时，内存里（128 MB）每个缓存行要 17.4–23.8 / 12.5–18.5 / 12.1–14.9 个周期（S / P / E，步长 5 个缓存行以上），和 256 MB 上完全随机的访问（13 / 15.1 / 11.5）差不多，S 档还更慢。把缓存行整个用掉的顺序读，每个只要约 6 / 6 / 9 个周期。能交换循环次序或者分块就值得做。
-13. **跨很多页的访问受 TLB 限制，页与页隔得远时更早。** 第一级 TLB 管 S 160、P 128、E 192 个相邻的页（2–3 MB）。页与页相隔 1 MiB 时，只有 4–6 个页不出代价，超过 32–48 个页，每次多花 20–40 个周期；相隔 16 MiB 时 4–6 个页就是全部。大网格上跨很多平面的 stencil、按列访问大矩阵都属于这种情况。
+10. **Two cores use up the memory bandwidth.** One S core reads 99.8 GB/s, two read 146 GB/s, and all cores together only about 150 GB/s. In memory a triad is at its limit with one thread, a copy with two, a 2D stencil with two or three, a 3D stencil with about four; SpMV still gains a little from all cores, because its limit is how many misses can overlap.
+11. **For streaming loops on one thread, blocking for L2 is almost useless.** Except for `sum`, the NEON streaming kernels are at most 10% faster with data in L2 than in memory, and some are slower: with two read streams, one S core gets nearly as much from memory (125 GB/s) as from L2 (136 GB/s). It pays only with several threads, because the bandwidth of L2 grows with the number of cores and that of memory does not. 4 threads (2 on S, 2 on P) read 435 GB/s in a dot product from L2; memory has only about 150 in total.
+12. **Walking down a column gains nothing from prefetching.** With one number per cache line, memory (128 MB) takes 17.4–23.8 / 12.5–18.5 / 12.1–14.9 cycles per cache line (S / P / E, strides of 5 cache lines and more), about the same as completely random accesses to 256 MB (13 / 15.1 / 11.5); on S it takes even longer. Sequential reading that uses the whole cache line takes only about 6 / 6 / 9 cycles each. Interchanging loops or blocking is worth it wherever possible.
+13. **Accesses that touch many pages are limited by the TLB, the sooner the further apart the pages are.** The first-level TLB covers 160 adjacent pages on S, 128 on P and 192 on E (2–3 MB). With pages 1 MiB apart, only 4–6 of them come without a penalty, and beyond 32–48 pages every access costs 20–40 cycles more; with pages 16 MiB apart, 4–6 is all there is. Stencils over many planes of a large grid and column access to large matrices are of this kind.
 
-**能耗**
+**Energy**
 
-14. **同样的计算，E 档的核心能量是 S 档的 0.15–0.23 倍，P 档是 0.6–0.9 倍**（第 7 节）。这是核心自己的计数，不含内存和芯片的其余部分，绝对值没有别的仪器核对过。
+14. **For the same computation, the core energy on E is 0.15–0.23 times that on S, and on P 0.6–0.9 times** (section 7). This is what the cores count for themselves, without memory and the rest of the chip, and no other instrument has checked the absolute values.
 
-### 1.3 模型
+### 1.3 The model
 
-用上面的参数预测手写 kernel 的速度，误差在 10% 以内的个数：
+How many of the hand-written kernels the model predicts from the parameters above with an error of at most 10%:
 
-| 数据所在 | S | P | E |
+| Data in | S | P | E |
 |---|---|---|---|
 | L1 | 29 / 32 | 29 / 32 | 30 / 32 |
 | L2 | 20 / 23 | 15 / 23 | 18 / 23 |
-| 内存 | 12 / 14 | 11 / 14 | 12 / 14 |
-| 合计 | 61 / 69 | 55 / 69 | 60 / 69 |
+| memory | 12 / 14 | 11 / 14 | 12 / 14 |
+| all | 61 / 69 | 55 / 69 | 60 / 69 |
 
-模型没有任何对着 kernel 调出来的系数。误差大的几个在第 7 节逐个说明。
+No coefficient of the model was fitted to a kernel. Section 7 discusses the larger errors one by one.
 
-## 2. 核内参数
+## 2. In-core parameters
 
-| 参数 | S | P | E | 已印证的档 |
+| Parameter | S | P | E | Corroborated on |
 |---|---|---|---|---|
-| 管线宽度（指令/周期） | 10 / 10 | 7 / 7 | 6 / 6 | S P E |
-| 短循环每周期能转的圈数 | 1 / 1 | 1 / 1 | 1 / 1 | S P E |
-| 误预测的代价（周期） | 13.3 | 14.4~ | 13.5~ | 未印证 |
-| 整数加（条/周期） | 7.09 / 7.16~ | 3.99 / 3.99 | 3.99 / 3.99 | P E |
-| 128 位 load（条/周期） | 3 / 3 | 2 / 2 | 2 / 2 | S P E |
-| 128 位 store（条/周期） | 2 / 2 | 2 / 2 | 1 / 1 | S P E |
-| `ldp q`（条/周期） | 1.5 / 1.49 | 1 / 1 | 1 / 0.988 | S P E |
-| `stp q`（条/周期） | 1 / 0.998 | 1 / 0.967 | 1 / 1 | S P E |
-| load 加 store（条/周期） | 4 / 4~ | 3 / 3 | 2 / 2 | P E |
-| 向量浮点运算（条/周期） | 4 / 4 | 3 / 3 | 3 / 3 | S P E |
-| 向量除法（条/周期） | 1 / 1 | 1 / 1 | 0.5 / 0.5 | S P E |
-| load → 地址（周期） | 3 / 3 | 3 / 3 | 3 / 3 | S P E |
-| load → 缩放下标（周期） | 4 / 4 | 4 / 4 | 4 / 4 | S P E |
-| 浮点加的链（周期） | 2.1 / 2.1 | 2.63~ / 2.62 | 2.54~ / 2.5 | S |
-| 浮点乘的链（周期） | 3 / 3 | 3 / 3 | 3.53~ / 3.58~ | S P |
-| FMA 经累加器的链（周期） | 3.09 / 3.07 | 3.68 / 3.63~ | 3.58 / 3.55 | S E |
-| 重排缓冲的条目数（推断；每个最多 7 条指令） | 475 / 475 | 217 / 218 | 150 / 150 | S P E |
-| 在途指令数，最好的混合（下界） | 1,176 / 1,192 | 648 / 664 | 344 / 356~ | S P |
-| 在途的整数结果 | 404 / 412 | 214 / 218 | 182 / 186 | S P E |
-| 在途的向量结果 | 436 / 452 | 332 / 340 | 192 / 206 | S P E |
-| 在途的 load，更早的 load 未完成时（S、P 受重排缓冲限制） | 480 / 484 | 220 / 220 | 62 / 62~ | S P |
-| 在途的 store（E 档见下面的说明） | 138 / 138 | 102 / 102 | 110 / 114~ | S P |
-| 在途的比较结果 | 174 / 166 | 174 / 168 | 70 / 76 | S P E |
-| 在途的分支，不跳转的 | 194 / 190 | 122 / 122 | 79 / 73 | S P E |
-| 在途的分支，跳转的 | 114 / 114 | 58 / 58 | 54 / 54 | S P E |
-| 等待操作数的整数运算 | 206 / 200 | 114 / 110 | 67 / 67 | S P E |
-| 等待操作数的浮点运算（FMA 链的等效值 / 缺失之后的加法） | 202 / 268 | 111~ / 122 | 59.7 / 60~ | 未印证 |
-| 等待地址的 load | 67 / 67 | 49 / 49 | 23 / 25 | S P E |
-| 随机 load，512 KB（周期） | 12.1 | 27 | 16 | 未印证 |
-| 随机 load，4 MB（周期） | 29.3 | 30.2~ | 17.5~ | 未印证 |
-| 随机 load，64 MB（周期；E 档的两个数频率不同，不能互相印证） | 384~ / 409~ | 393 / 399~ | 261 / 276~ | 未印证 |
-| 重叠的内存访问 | 31.5 | 27.3 | 23.2 | 未印证 |
+| Pipeline width (instructions/cycle) | 10 / 10 | 7 / 7 | 6 / 6 | S P E |
+| Passes of a short loop per cycle | 1 / 1 | 1 / 1 | 1 / 1 | S P E |
+| Cost of a misprediction (cycles) | 13.3 | 14.4~ | 13.5~ | uncorroborated |
+| Integer adds (per cycle) | 7.09 / 7.16~ | 3.99 / 3.99 | 3.99 / 3.99 | P E |
+| 128-bit loads (per cycle) | 3 / 3 | 2 / 2 | 2 / 2 | S P E |
+| 128-bit stores (per cycle) | 2 / 2 | 2 / 2 | 1 / 1 | S P E |
+| `ldp q` (per cycle) | 1.5 / 1.49 | 1 / 1 | 1 / 0.988 | S P E |
+| `stp q` (per cycle) | 1 / 0.998 | 1 / 0.967 | 1 / 1 | S P E |
+| Loads and stores together (per cycle) | 4 / 4~ | 3 / 3 | 2 / 2 | P E |
+| Vector floating-point operations (per cycle) | 4 / 4 | 3 / 3 | 3 / 3 | S P E |
+| Vector divisions (per cycle) | 1 / 1 | 1 / 1 | 0.5 / 0.5 | S P E |
+| Load → address (cycles) | 3 / 3 | 3 / 3 | 3 / 3 | S P E |
+| Load → scaled index (cycles) | 4 / 4 | 4 / 4 | 4 / 4 | S P E |
+| Chain of floating-point adds (cycles) | 2.1 / 2.1 | 2.63~ / 2.62 | 2.54~ / 2.5 | S |
+| Chain of floating-point multiplies (cycles) | 3 / 3 | 3 / 3 | 3.53~ / 3.58~ | S P |
+| Chain of FMAs through the accumulator (cycles) | 3.09 / 3.07 | 3.68 / 3.63~ | 3.58 / 3.55 | S E |
+| Entries of the reorder buffer (inferred; up to 7 instructions each) | 475 / 475 | 217 / 218 | 150 / 150 | S P E |
+| Instructions in flight, best mixture (lower bound) | 1,176 / 1,192 | 648 / 664 | 344 / 356~ | S P |
+| Integer results in flight | 404 / 412 | 214 / 218 | 182 / 186 | S P E |
+| Vector results in flight | 436 / 452 | 332 / 340 | 192 / 206 | S P E |
+| Loads in flight behind an unfinished load (on S and P limited by the reorder buffer) | 480 / 484 | 220 / 220 | 62 / 62~ | S P |
+| Stores in flight (for E see the remark below) | 138 / 138 | 102 / 102 | 110 / 114~ | S P |
+| Results of compares in flight | 174 / 166 | 174 / 168 | 70 / 76 | S P E |
+| Branches in flight that are not taken | 194 / 190 | 122 / 122 | 79 / 73 | S P E |
+| Taken branches in flight | 114 / 114 | 58 / 58 | 54 / 54 | S P E |
+| Integer operations waiting for an operand | 206 / 200 | 114 / 110 | 67 / 67 | S P E |
+| Floating-point operations waiting for an operand (effective number for chains of FMAs / adds behind a miss) | 202 / 268 | 111~ / 122 | 59.7 / 60~ | uncorroborated |
+| Loads waiting for their address | 67 / 67 | 49 / 49 | 23 / 25 | S P E |
+| Random load, 512 KB (cycles) | 12.1 | 27 | 16 | uncorroborated |
+| Random load, 4 MB (cycles) | 29.3 | 30.2~ | 17.5~ | uncorroborated |
+| Random load, 64 MB (cycles; the two numbers of E are at different clocks and cannot corroborate each other) | 384~ / 409~ | 393 / 399~ | 261 / 276~ | uncorroborated |
+| Memory accesses that overlap | 31.5 | 27.3 | 23.2 | uncorroborated |
 
-一格里的两个数是两种独立的测法。测法见 `model/machine.py` 的 `PARAMETERS`。
+Two numbers in one cell come from two different ways of measuring. The ways are defined in `PARAMETERS` in `model/machine.py`.
 
-**乱序资源（"在途"和"等待"各行）怎么测：** 两个很长的操作，后面各放 N 条同一种指令（填充）。N 不大时两个长操作同时进行；N 超过某种资源的容量，第二个就进不来，总时间在这个 N 处突然翻倍（台阶）。表里两个数的区别只在长操作：一种是要等一串除法算完才知道地址的 load，一种是缓存缺失。两者一致说明长操作没有干扰计数；台阶属于哪种资源是由填充推断的。"等待操作数的浮点运算"一行例外，见下面的说明。这些测试和逐条指令的测试，E 档在低频（多数时候 0.97 GHz）下运行，以周期计不受影响。
+**How the out-of-order resources (the rows "in flight" and "waiting") are measured:** two very long operations, each followed by N instructions of one kind (fillers). While N is small, both long operations run at the same time. Once N exceeds the capacity of some resource, the second one cannot enter the core any more, and at this N the total time suddenly doubles (the step). The two numbers in the table differ only in the long operation: a load whose address depends on a series of divisions (a late load), or a cache miss. If both agree, the long operation does not disturb the count; which resource the step belongs to is inferred from the filler. The row "Floating-point operations waiting for an operand" is an exception, see below. In these tests and in those of single instructions the E tier runs at a low clock (0.97 GHz most of the time), which does not affect numbers in cycles.
 
-说明（"推断"的地方都写明了，其余是测到的）：
+Remarks (inferences are marked as such, everything else was measured):
 
-- **宽度。** `subs` 和紧跟的 `b.ne` 合占一个位置，所以 N 条指令的循环每次要 max(1, (N − 1) ÷ 宽度) 个周期。`ldp`（浮点寄存器）、`stp q`、后变址的 `ldrsw` 占两个位置，S、P 档的 `madd` 也占两个；E 档上所有后变址的 load 都占两个。
-- **整数。** P、E 档 4 个单元是测到的：各种简单运算和混合都停在 4 条，而宽度还有余。S 档只能说至少 8 个：移位和立即数逻辑运算每周期约 7.7 条，寄存器加法约 7.1 条，没有一种测试停在整数上。立即数加法不能用来数单元：P 档会超过 4 条（4.1–4.4，不稳），推断有一部分没有占用整数单元。P、E 档的乘法和 `csel` 与加法共用单元。带移位的加法（下标缩放）占两次单元。整数寄存器到浮点寄存器的移动（`fmov`、`scvtf`）走 load 的管道，与 load 争位置。
-- **浮点链的延迟不是整数。** `fadd` 的结果给别的运算要 3 个周期，`fmadd` 要 4 个；下一条同类加法恰好落在同一个单元里时，各少一个周期。链上的每一步落在哪个单元，由旁边的指令决定，所以测到的是两者的平均（推断）。证据有两个。一是累加器个数正好是单元数的倍数时，P、E 档会出现几个状态，最快的正好对应短的延迟（E 档 3 个 `fmla` 累加器每周期 1.00 条，即延迟 3）。二是让 `fadd` 和 `fmax` 轮流接在一条链上：`fmax` 自己是 2 个周期，一对正好 5 / 5 / 5 个周期，`fmadd` 加 `fmax` 是 6 / 6 / 6。**算累加器时不能用"单元数 × 单链延迟"**，那样会低估，S 档差得最多；要直接看下面的表。
-- **重排缓冲。** 推断：每个条目最多放 7 条指令，一条 load 或 store 开始一个新条目，分支结束一个条目（最后一点只靠一种混合看出来）。依据是：每个条目 7 条和每两个条目 8 条的两种填充，给出同样的条目数；一位独立 reviewer 用自己写的模拟按这套规则重现了整条曲线，得到 478 / 220 / 152 项（`docs/review-log.md` 第 6 次）。检验时另有一种混着分支的填充多放下了两成，由此才看出分支不单独占一个条目（对照实验 9）。普通代码往往先用完别的资源，表里的"在途指令数"是几种混合里最好的一种，只是下界。
-- **在途的 load。** S、P 档先用完的是重排缓冲的条目（每个条目一条 load），所以测到的 480 和 220 是重排缓冲，load 队列只知道不小于它。E 档不同：更早的 load 还没完成时，在途的 load 只有约 62 条，这才是队列；前面未完成的是除法时能到约 150 条，又是重排缓冲。
-- **在途的 store。** E 档表里的 110 是相邻的 8 字节 store，两条合成一条；隔开放、或每条 16 字节时只有约 57 条，这才是队列的大小。S、P 档没有合并（对照实验 19）。
-- **load 加 store。** S 档的 4 条是常见值，不是硬上限：`axpy`、`triad` 的个别样本到 4.3 条。
-- **分支。** 循环每转一圈至少 1 个周期，因为循环计数器自己是一条相依链。跳转的分支本身，S 档每周期能过 2 条，P、E 档也是 1 条。跳转的分支能同时在途的比不跳转的少得多，条件跳转与无条件跳转相同（对照实验 17）。循环末尾的分支每次都跳转，所以循环体很短时，能同时展开的循环次数往往由它决定。
-- **等待操作数的浮点运算。** 第一个数由首尾相接的 FMA 链推出，是对这种代码的等效值；第二个数来自等待缓存缺失的加法。两种测法都有干扰，只能当范围看：S 约 190–270，P 约 100–120，E 约 35–65（下端来自第三种测法，等待除法结果的加法）。
-- **误预测。** 按"随机方向的分支一半预测错"算出约 13–15 个周期；另一种测法给出 15–17（对照实验 11）。取 13–17。
+- **Width.** `subs` and the `b.ne` right after it take one place together, so that a loop of N instructions takes max(1, (N − 1) ÷ width) cycles per pass. `ldp` (floating-point registers), `stp q` and post-index `ldrsw` take two places, on S and P `madd` does too; on E every post-index load takes two.
+- **Integer.** The 4 units of P and E are measured: every simple operation and every mixture stops at 4, although the pipeline has room for more. For S one can only say at least 8: shifts and logical operations with an immediate reach about 7.7 per cycle, register adds about 7.1, and no test stops at a whole number. Adds with an immediate cannot be used to count units: on P they exceed 4 (4.1–4.4, unsteady); the inference is that some of them do not occupy an integer unit. On P and E, multiplies and `csel` share units with the adds. An add with a shifted operand (index scaling) occupies a unit twice. Moves from integer to floating-point registers (`fmov`, `scvtf`) go through the load pipes and compete with loads.
+- **The latencies of floating-point chains are not whole numbers.** The result of an `fadd` reaches other operations after 3 cycles, that of an `fmadd` after 4; the next operation of the same kind gets it one cycle earlier if it happens to land on the same unit. Which unit each link lands on depends on the instructions around it, so that the measured latency is an average of the two (inferred). There are two pieces of evidence. First, when the number of accumulators is a multiple of the number of units, P and E show several states, and the fastest corresponds exactly to the short latency (on E, 3 `fmla` accumulators reach 1.00 per cycle, a latency of 3). Second, when `fadd` and `fmax` take turns in one chain, where `fmax` itself takes 2 cycles, a pair takes exactly 5 / 5 / 5 cycles, and `fmadd` with `fmax` 6 / 6 / 6. **Do not compute the number of accumulators as "units × latency of a single chain"**: the result is too small, most of all on S; use the table below.
+- **Reorder buffer.** Inferred: an entry holds up to 7 instructions, a load or a store begins a new entry, and a branch ends one (the last point rests on a single mixture). The evidence: two fillers, one with 7 instructions per entry and one with 8 instructions per two entries, give the same number of entries; an independent reviewer reproduced the entire curves with a simulation of their own that follows these rules, and found 478 / 220 / 152 entries (`docs/review-log.md`, 6th review). In the test of this model another filler, mixed with branches, fitted in a fifth more than expected, which is what showed that a branch does not take an entry of its own (control experiment 9). Ordinary code usually runs out of something else first; the "instructions in flight" of the table are the best of several mixtures and only a lower bound.
+- **Loads in flight.** S and P run out of entries of the reorder buffer first (one load per entry), so that the measured 480 and 220 are the reorder buffer; of the load queue we know only that it is not smaller. E is different: behind an unfinished load only about 62 loads are in flight, and that is the queue; behind an unfinished division it is about 150, which again is the reorder buffer.
+- **Stores in flight.** The 110 of E in the table are neighboring 8-byte stores, which are merged in pairs; with stores that are apart, or 16 bytes wide, it is only about 57, and that is the size of the queue. S and P do not merge them (control experiment 19).
+- **Loads and stores together.** The 4 of S are the usual value, not a hard limit: single samples of `axpy` and `triad` reach 4.3.
+- **Branches.** A pass of a loop takes at least 1 cycle because the loop counter itself is a dependent chain. Of taken branches as such, S processes 2 per cycle, P and E also 1. Far fewer taken branches than others can be in flight, and conditional and unconditional ones behave alike (control experiment 17). The branch at the end of a loop is taken every time, so that for a very short body it often decides how many passes can be open at once.
+- **Floating-point operations waiting for an operand.** The first number is derived from chains of FMAs that follow each other, and is an effective number for this kind of code; the second comes from adds that wait for a cache miss. Both have side effects, so read them as a range: S about 190–270, P about 100–120, E about 35–65 (the lower end comes from a third way, adds that wait for the result of a division).
+- **Mispredictions.** Assuming that half of the branches with a random direction are predicted wrongly gives about 13–15 cycles; another way gives 15–17 (control experiment 11). Take 13–17.
 
-浮点链的延迟随旁边指令的变化（链上每一步之后夹 F 条无关的向量加，周期）：
+How the latency of floating-point chains changes with the instructions around them (F unrelated vector adds after every link, cycles):
 
-| 夹在中间的操作数 F | 0 | 1 | 2 | 3 | 4 | 5 |
+| Operations in between F | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
 | S `fadd` | 2.1 | 2.22 | 2.39 | 2.37 | 2.55 | 2.73 |
 | S `fmul` | 3 | 3 | 3 | 3 | 3 | 3 |
@@ -145,15 +145,15 @@
 | E `fmul` | 3.58~ | 3.26 | 3.05 | 3.58 | 3.71 | 3.29 |
 | E `fmadd` | 3.55 | 3.26 | 3.04 | 3.58 | 3.71 | 3.29 |
 
-下图是在途指令数的一条原始曲线：N 条普通指令（整数加、向量加、比较、store 混合），台阶处就是放不下的地方。更早的小台阶在容量的一半处，是测法本身的产物。表里取的是三种混合中最好的一种，所以比图上的台阶大：
+The figure shows one raw curve for the instructions in flight: N ordinary instructions (a mixture of integer adds, vector adds, compares and stores); the step is where they no longer fit. The smaller step before it, at half the capacity, is an artifact of the method. The table takes the best of three mixtures, so that its number is larger than the step in the figure:
 
-![乱序窗口](figures/window.svg)
+![Out-of-order window](figures/window.svg)
 
-### 累加器个数
+### Number of accumulators
 
-每周期能做多少条，随累加器个数 K 变化：
+Operations per cycle as a function of the number of accumulators K:
 
-| 累加器个数 K | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 12 | 16 | 20 | 24 |
+| Accumulators K | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 12 | 16 | 20 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | S `fmla` | 0.323 | 0.63 | 0.92 | 1.18 | 1.66 | 2.07 | 2.41 | 2.87 | 4 | 4 | 3.9~ |
 | S `fadd` | 0.478 | 0.92 | 1.3 | 1.67 | 2.2 | 2.62 | 3.17 | 3.67 | 4 | 4 |  |
@@ -162,110 +162,110 @@
 | E `fmla` | 0.279 | 0.659~ | 1~ | 1.19 | 1.77~ | 2.18 | 2.59 | 3 | 3 | 3 | 3 |
 | E `fadd` | 0.386~ | 0.972~ | 1.33~ | 1.63 | 2.99~ | 2.83 | 3 | 3 | 3 | 3 |  |
 
-### 内层循环结束一次的代价
+### What the end of an inner loop costs
 
-行长固定（循环体 3 条指令，每次 1 周期），每行比 N 个周期多出多少：
+Rows of constant length (3 instructions per pass, 1 cycle each): how many cycles a row takes beyond N:
 
-| 内层循环的次数 | 4 | 8 | 12 | 16 | 24 | 32 | 48 | 64 | 96 | 128 | 192 | 255 |
+| Passes of the inner loop | 4 | 8 | 12 | 16 | 24 | 32 | 48 | 64 | 96 | 128 | 192 | 255 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | S | 0.005~ | 0.0045 | 0.0049~ | 3~ | 5~ | 6 | 5~ | 5~ | 6~ | 4.9~ | 19 | 19 |
 | P | 0.0051 | 0.0046 | 0.005 | 3.5~ | 6~ | 5~ | 5~ | 6~ | 22~ | 6 | 20 | 19 |
 | E | 2 | 2~ | 2~ | 2.5~ | 4~ | 4~ | 4~ | 4 | 4 | 19 | 26 | 28 |
 
-行长在 1 到 15 之间随机、平均 8，行长序列隔若干行后重复，每行比 8 个周期多出多少：
+Rows of random length from 1 to 15, 8 on average, in a sequence that repeats after some number of rows: how many cycles a row takes beyond 8:
 
-| 行长序列多少行后重复 | 16 | 64 | 256 | 1,024 | 4,096 | 16,384 | 65,536 |
+| Rows until the sequence of lengths repeats | 16 | 64 | 256 | 1,024 | 4,096 | 16,384 | 65,536 |
 |---|---|---|---|---|---|---|---|
 | S | 3.1~ | 2.9~ | 3.1~ | 3.1 | 3.1 | 3.4~ | 11~ |
 | P | 3.6~ | 2.9 | 3.1~ | 3.1 | 3.3~ | 10~ | 16~ |
 | E | 2.6~ | 2.9 | 3~ | 3~ | 3.6~ | 10~ | 15~ |
 
-## 3. 逐条指令
+## 3. Instruction by instruction
 
-延迟是一条相依链每一步的周期数；每周期条数用互不相依的同类指令测得。这一节的 E 档在低频（多数时候 0.97 GHz）下运行，以周期计不受影响。
+Latency is the number of cycles per link of a dependent chain; the rate per cycle is measured with independent instructions of the same kind. In this section the E tier runs at a low clock (0.97 GHz most of the time), which does not affect numbers in cycles.
 
-### 整数
+### Integer
 
-| 指令 | 延迟 S | P | E | 每周期 S | P | E |
+| Instruction | latency S | P | E | per cycle S | P | E |
 |---|---|---|---|---|---|---|
-| `add`（寄存器） | 1 | 1 | 1 | 7.09 | 3.99 | 3.99 |
-| `add`（立即数） | 1 | 1 | 1 | 7.95 | 4.23~ | 3.99 |
-| `add`（移位 3） | 2 | 2 | 2 | 3.52 | 2 | 2 |
-| `add`（`sxtw #3`） | 2 | 2 | 2 | 3.52 | 2 | 2 |
-| `eor`（寄存器） | 1 | 1 | 1 | 6.98 | 3.99 | 3.99 |
-| `eor`（立即数） | 1 | 1 | 1 | 7.67 | 3.99 | 3.99 |
-| `lsl`（立即数） | 1 | 1 | 1 | 7.66 | 3.99 | 3.99 |
+| `add` (register) | 1 | 1 | 1 | 7.09 | 3.99 | 3.99 |
+| `add` (immediate) | 1 | 1 | 1 | 7.95 | 4.23~ | 3.99 |
+| `add` (shifted by 3) | 2 | 2 | 2 | 3.52 | 2 | 2 |
+| `add` (`sxtw #3`) | 2 | 2 | 2 | 3.52 | 2 | 2 |
+| `eor` (register) | 1 | 1 | 1 | 6.98 | 3.99 | 3.99 |
+| `eor` (immediate) | 1 | 1 | 1 | 7.67 | 3.99 | 3.99 |
+| `lsl` (immediate) | 1 | 1 | 1 | 7.66 | 3.99 | 3.99 |
 | `sxtw` | 1 | 1 | 1 | 7.66 | 3.99 | 3.99 |
 | `subs` | 1 | 1 | 1 | 3.99 | 3.99 | 3.99 |
 | `csel` / `csinc` | 1 | 1 | 1 | 3.8 | 1.99 | 3.97 |
 | `mul` | 3 | 3 | 3 | 3 | 2 | 2 |
-| `madd`（经乘数） | 4 | 4 | 3 | 2.76 | 1.67~ | 1 |
-| `madd`（经加数） | 1.02 | 1 | 1 |  |  |  |
-| `mov`（寄存器） |  |  |  | 9.98 | 6.99 | 5.99 |
-| `mov`（立即数） |  |  |  | 9.94~ | 5.58~ | 5.99 |
+| `madd` (through a factor) | 4 | 4 | 3 | 2.76 | 1.67~ | 1 |
+| `madd` (through the addend) | 1.02 | 1 | 1 |  |  |  |
+| `mov` (register) |  |  |  | 9.98 | 6.99 | 5.99 |
+| `mov` (immediate) |  |  |  | 9.94~ | 5.58~ | 5.99 |
 
-### 浮点与 NEON
+### Floating point and NEON
 
-| 指令 | 延迟 S | P | E | 每周期 S | P | E |
+| Instruction | latency S | P | E | per cycle S | P | E |
 |---|---|---|---|---|---|---|
-| `fadd` 标量 | 2.1 | 2.62 | 2.5 | 4 | 3 | 3 |
-| `fadd` 向量 | 2.1 | 2.63~ | 2.54~ | 4 | 3 | 3 |
-| `fmul` 标量 | 3 | 3 | 3.58~ | 4 | 3~ | 3 |
-| `fmul` 向量 | 3 | 3 | 3.53~ | 4 | 3~ | 3 |
-| `fmadd`（经加数） | 3.07 | 3.63~ | 3.55 | 4 | 3 | 3 |
-| `fmadd`（经乘数） | 3.06 | 3.67~ | 3.56~ |  |  |  |
-| `fmla` 向量（经乘数） | 3.07 | 3.64 | 3.54 |  |  |  |
-| `fdiv` 标量 | 9 | 9 | 10 | 1 | 1 | 1 |
-| `fdiv` 向量 | 9 | 9 | 11 | 1 | 1 | 0.5 |
-| `fsqrt` 标量（延迟含一个 `fmul`） | 15 | 15 | 17 | 0.5 | 0.5 | 0.5 |
-| `fsqrt` 向量（同上） | 15 | 15 | 19 | 0.5 | 0.5 | 0.25 |
-| `fabs` 向量 | 2 | 2 | 2 | 4 | 3 | 3 |
-| `fneg` 标量 | 2 | 2 | 2 | 4 | 3 | 3 |
-| `fmax` 向量 | 2 | 2 | 2 | 4 | 3 | 3 |
-| `faddp` 向量 | 3 | 3 | 3 | 4 | 3 | 3 |
-| `faddp` 标量 | 3 | 3 | 3 | 4 | 3 | 3 |
-| `fcmp`（延迟：加 `fcsel`） | 4 | 4 | 4 | 2 | 2 | 2 |
-| `fcmgt`（延迟：加 `bsl`） | 4 | 4 | 4 | 4 | 3 | 3 |
-| `eor` 向量 | 2 | 2 | 2 | 4 | 3 | 3 |
-| `dup` 元素 | 2 | 2 | 2 | 4 | 3 | 3 |
+| `fadd` scalar | 2.1 | 2.62 | 2.5 | 4 | 3 | 3 |
+| `fadd` vector | 2.1 | 2.63~ | 2.54~ | 4 | 3 | 3 |
+| `fmul` scalar | 3 | 3 | 3.58~ | 4 | 3~ | 3 |
+| `fmul` vector | 3 | 3 | 3.53~ | 4 | 3~ | 3 |
+| `fmadd` (through the addend) | 3.07 | 3.63~ | 3.55 | 4 | 3 | 3 |
+| `fmadd` (through a factor) | 3.06 | 3.67~ | 3.56~ |  |  |  |
+| `fmla` vector (through a factor) | 3.07 | 3.64 | 3.54 |  |  |  |
+| `fdiv` scalar | 9 | 9 | 10 | 1 | 1 | 1 |
+| `fdiv` vector | 9 | 9 | 11 | 1 | 1 | 0.5 |
+| `fsqrt` scalar (latency includes one `fmul`) | 15 | 15 | 17 | 0.5 | 0.5 | 0.5 |
+| `fsqrt` vector (same) | 15 | 15 | 19 | 0.5 | 0.5 | 0.25 |
+| `fabs` vector | 2 | 2 | 2 | 4 | 3 | 3 |
+| `fneg` scalar | 2 | 2 | 2 | 4 | 3 | 3 |
+| `fmax` vector | 2 | 2 | 2 | 4 | 3 | 3 |
+| `faddp` vector | 3 | 3 | 3 | 4 | 3 | 3 |
+| `faddp` scalar | 3 | 3 | 3 | 4 | 3 | 3 |
+| `fcmp` (latency: with `fcsel`) | 4 | 4 | 4 | 2 | 2 | 2 |
+| `fcmgt` (latency: with `bsl`) | 4 | 4 | 4 | 4 | 3 | 3 |
+| `eor` vector | 2 | 2 | 2 | 4 | 3 | 3 |
+| `dup` element | 2 | 2 | 2 | 4 | 3 | 3 |
 | `ext` | 2 | 2 | 2 | 4 | 3 | 3 |
 | `zip1` | 2 | 2 | 2 | 4 | 3 | 3 |
 | `tbl` | 2 | 2 | 2 | 4 | 3 | 3 |
-| `scvtf` / `fcvtzs`（延迟：往返） | 12 | 12 | 10 | 3 | 2 | 2 |
+| `scvtf` / `fcvtzs` (latency: round trip) | 12 | 12 | 10 | 3 | 2 | 2 |
 | `fcvtzs` |  |  |  | 1.97 | 2 | 2 |
-| `fmov` 往返；`fmov d, x` | 10 | 10 | 8 | 3 | 2 | 2 |
+| `fmov` round trip; `fmov d, x` | 10 | 10 | 8 | 3 | 2 | 2 |
 
-### load 与 store
+### Loads and stores
 
-| 指令 | 延迟 S | P | E | 每周期 S | P | E |
+| Instruction | latency S | P | E | per cycle S | P | E |
 |---|---|---|---|---|---|---|
-| load → 下一个 load 的地址 | 3 | 3 | 3 | 3 | 2 | 2 |
-| load → 缩放下标（64 位） | 4 | 4 | 4 |  |  |  |
-| `ldrsw` → 缩放下标 | 4 | 4 | 4 | 3 | 2 | 2 |
-| load → `add` → 地址 | 5.48 | 5.48 | 5 |  |  |  |
-| `ldr d`；延迟含 `fmov` 回地址 | 10 | 10 | 8 | 3 | 2 | 2 |
+| load → address of the next load | 3 | 3 | 3 | 3 | 2 | 2 |
+| load → scaled index (64-bit) | 4 | 4 | 4 |  |  |  |
+| `ldrsw` → scaled index | 4 | 4 | 4 | 3 | 2 | 2 |
+| load → `add` → address | 5.48 | 5.48 | 5 |  |  |  |
+| `ldr d`; latency includes the `fmov` back to the address | 10 | 10 | 8 | 3 | 2 | 2 |
 | `ldr q` |  |  |  | 3 | 2 | 2 |
-| `ldr q` 后变址 |  |  |  | 3 | 2 | 2 |
+| `ldr q` post-index |  |  |  | 3 | 2 | 2 |
 | `ldp x` |  |  |  | 3 | 2 | 2 |
 | `ldp d` |  |  |  | 3 | 2 | 2 |
 | `ldp q` |  |  |  | 1.5 | 1 | 1 |
-| `ldr q`，相邻两条相隔 64 B |  |  |  | 2.44 | 1.69~ | 2 |
-| `ldr q`，相隔 128 B |  |  |  | 1.77 | 1 | 2 |
-| `ldr q`，相隔 256 B |  |  |  | 1 | 1 | 1 |
-| store → load 同一地址，64 位，含一次 `add`；`str x` | 5.77 | 5.46 | 6.42~ | 2 | 2 | 1.88 |
-| 同上，`d`，含一次 `fadd`；`str d` | 9.65~ | 9.16 | 9.5~ | 2 | 2 | 1.88 |
-| 同上，`q`；`str q` | 9.65 | 9.16 | 9.27~ | 2 | 2 | 1 |
+| `ldr q`, neighbors 64 B apart |  |  |  | 2.44 | 1.69~ | 2 |
+| `ldr q`, 128 B apart |  |  |  | 1.77 | 1 | 2 |
+| `ldr q`, 256 B apart |  |  |  | 1 | 1 | 1 |
+| store → load, same address, 64-bit, with one `add`; `str x` | 5.77 | 5.46 | 6.42~ | 2 | 2 | 1.88 |
+| the same, `d`, with one `fadd`; `str d` | 9.65~ | 9.16 | 9.5~ | 2 | 2 | 1.88 |
+| the same, `q`; `str q` | 9.65 | 9.16 | 9.27~ | 2 | 2 | 1 |
 | `stp x` |  |  |  | 2 | 2 | 1 |
 | `stp d` |  |  |  | 2 | 2 | 1 |
 | `stp q` |  |  |  | 1 | 1 | 1 |
 
-### 混合：哪些操作共用单元
+### Mixtures: which operations share a unit
 
-每周期总条数；"2 × `ldr q` + `str q`"是指每组两条 load 加一条 store。两种操作互不相干时，一组要花的周期由其中较慢的一种决定，总数就是每组条数除以它；明显低于这个数，说明共用单元。例如 S 档 `fmadd` 每周期 4 条，`str q` 2 条，1:1 混合最多 4 条，测到的正是 4，所以不共用；`fmadd` 与 `zip1` 也停在 4，而不是 8，所以共用。上限是管线宽度：
+Instructions per cycle in total; "2 × `ldr q` + `str q`" is a group of two loads and one store. If two kinds of operation have nothing to do with each other, the slower of the two decides how many cycles a group takes, and the total is the size of the group divided by that. A total clearly below this number means that they share a unit. For example, S does 4 `fmadd` and 2 `str q` per cycle, so that a 1:1 mixture can reach 4 at most; 4 is what was measured, so they do not share a unit. `fmadd` with `zip1` also stops at 4, and not at 8, so these do. The upper limit is the pipeline width:
 
-| 每组的指令 | S | P | E |
+| Instructions per group | S | P | E |
 |---|---|---|---|
-| `add` + `add`（移位） | 4.64~ | 2.66 | 2.66 |
+| `add` + `add` (shifted) | 4.64~ | 2.66 | 2.66 |
 | `add` + `csel` | 7.18~ | 3.97 | 3.99 |
 | `add` + `fmadd` | 8 | 6 | 5.16 |
 | `add` + `fmov x, d` | 3.91 | 3.02 | 2.98 |
@@ -281,7 +281,7 @@
 | `fadd` + `fmadd` | 4 | 3 | 3 |
 | `fadd` + `fmul` | 4 | 3 | 3 |
 | 11 × `fmadd` + `fdiv` | 3.85 | 2.73 | 2.68 |
-| `fmadd` + `eor` 向量 | 4 | 3 | 3 |
+| `fmadd` + `eor` vector | 4 | 3 | 3 |
 | `fmadd` + `faddp` | 4 | 3 | 3 |
 | `fmadd` + `fcmp` | 4 | 3 | 3 |
 | `fmadd` + `fmov x, d` | 3.92 | 3 | 3 |
@@ -300,13 +300,13 @@
 | `ldr x` + `ldr q` | 3 | 2 | 2 |
 | `ldr x` + `str x` | 3.92~ | 3 | 2 |
 
-## 4. 内存层级
+## 4. Memory hierarchy
 
-### 延迟
+### Latency
 
-随机次序的指针环，每个 load 等前一个。数里含 TLB 缺失：2–3 MB 以上的环超过第一级 TLB，最多多约 5 个周期，S、P 共用的 L2 扣掉它之后约 27 个周期；64 MB 以上的环两级都超过，最多多约 23 / 38 / 24 个周期：
+Pointer rings in random order; every load waits for the one before. The numbers include TLB misses: rings above 2–3 MB exceed the first-level TLB, which adds up to about 5 cycles; without these, the L2 shared by S and P takes about 27 cycles. Rings of 64 MB and more exceed both levels, which adds up to about 23 / 38 / 24 cycles:
 
-| 数据量 | S 周期 | P | E | S ns | P | E |
+| Footprint | S cycles | P | E | S ns | P | E |
 |---|---|---|---|---|---|---|
 | 32 KB | 3 | 3 | 3 | 0.654 | 0.665 | 1.02 |
 | 64 KB | 3 | 3.9~ | 3 | 0.627 | 0.865~ | 1.02 |
@@ -330,147 +330,147 @@
 | 128 MB | 404 | 406 | 266 | 84.4 | 89.9 | 90.4 |
 | 256 MB | 411 | 411 | 268 | 85.8 | 91 | 91.1 |
 
-![延迟](figures/latency.svg)
+![Latency](figures/latency.svg)
 
 ### TLB
 
-每页（16 KB）只碰一行：
+One line in every page (16 KB):
 
-| 页数 | 128 | 160 | 192 | 256 | 512 | 1024 | 1536 | 2048 | 3072 | 4096 | 8192 |
+| Pages | 128 | 160 | 192 | 256 | 512 | 1024 | 1536 | 2048 | 3072 | 4096 | 8192 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| S，相邻页 | 3 | 3 | 9 | 9~ | 9 | 9 | 9 | 9.33 | 18.6 | 35 | 35.1 |
-| P，相邻页 | 3 | 9 | 9 | 9 | 11~ | 12~ | 36.1 | 35.7 | 67.4~ | 64.8 | 67.1 |
-| E，相邻页 | 3 | 3 | 3 | 8.97 | 8.96 | 8.99 | 9.63 | 22.1~ | 40 | 40 | 40 |
-| S，同样多的行挤在一起 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3.01 | 11.5 | 12.2 | 12.5~ |
-| P，同样多的行挤在一起 | 3 | 3 | 3 | 3 | 3 | 3.43 | 26.5 | 26.9~ | 26.7 | 27.1 | 26.7~ |
-| E，同样多的行挤在一起 | 3 | 3 | 3 | 3 | 3 | 3 | 3.22~ | 14.7~ | 15.7 | 15.8 | 16 |
+| S, adjacent pages | 3 | 3 | 9 | 9~ | 9 | 9 | 9 | 9.33 | 18.6 | 35 | 35.1 |
+| P, adjacent pages | 3 | 9 | 9 | 9 | 11~ | 12~ | 36.1 | 35.7 | 67.4~ | 64.8 | 67.1 |
+| E, adjacent pages | 3 | 3 | 3 | 8.97 | 8.96 | 8.99 | 9.63 | 22.1~ | 40 | 40 | 40 |
+| S, as many lines packed together | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3.01 | 11.5 | 12.2 | 12.5~ |
+| P, as many lines packed together | 3 | 3 | 3 | 3 | 3 | 3.43 | 26.5 | 26.9~ | 26.7 | 27.1 | 26.7~ |
+| E, as many lines packed together | 3 | 3 | 3 | 3 | 3 | 3 | 3.22~ | 14.7~ | 15.7 | 15.8 | 16 |
 
-页与页隔得越远，不出代价的页越少：
+The further apart the pages are, the fewer of them come without a penalty:
 
-| 相隔 1 MiB 的页数 | 4 | 5 | 6 | 7 | 8 | 16 | 32 | 40 | 48 | 64 | 128 |
+| Pages 1 MiB apart | 4 | 5 | 6 | 7 | 8 | 16 | 32 | 40 | 48 | 64 | 128 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | S | 3 | 3 | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 24~ | 24 |
 | P | 3 | 9 | 9 | 9 | 9 | 9 | 9 | 43.6~ | 43~ | 36.2~ | 40~ |
 | E | 3 | 3 | 3 | 9 | 9 | 9 | 9 | 25~ | 25 | 25~ | 25~ |
 
-| 页数 | 2 | 3 | 4 | 5 | 6 | 8 | 12 | 16 | 24 | 32 |
+| Pages | 2 | 3 | 4 | 5 | 6 | 8 | 12 | 16 | 24 | 32 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| S，相隔 4 MiB | 3 | 3 | 3 | 3 | 9~ | 9~ | 9 | 24 | 24 | 24~ |
-| P，相隔 4 MiB | 3 | 3 | 3 | 9 | 9 | 9 | 38~ | 39~ | 46~ | 39~ |
-| E，相隔 4 MiB | 3 | 3 | 3 | 3 | 3 | 9 | 24~ | 24 | 24~ | 24~ |
-| S，相隔 16 MiB | 3 | 3 | 3 | 3 | 9 | 24 | 24 | 24 | 24~ | 24~ |
-| P，相隔 16 MiB | 3 | 3 | 3 | 39~ | 38~ | 38~ | 39 | 39~ | 38~ | 39~ |
-| E，相隔 16 MiB | 3 | 3 | 3 | 3 | 3 | 24~ | 24~ | 24 | 24 | 24~ |
+| S, 4 MiB apart | 3 | 3 | 3 | 3 | 9~ | 9~ | 9 | 24 | 24 | 24~ |
+| P, 4 MiB apart | 3 | 3 | 3 | 9 | 9 | 9 | 38~ | 39~ | 46~ | 39~ |
+| E, 4 MiB apart | 3 | 3 | 3 | 3 | 3 | 9 | 24~ | 24 | 24~ | 24~ |
+| S, 16 MiB apart | 3 | 3 | 3 | 3 | 9 | 24 | 24 | 24 | 24~ | 24~ |
+| P, 16 MiB apart | 3 | 3 | 3 | 39~ | 38~ | 38~ | 39 | 39~ | 38~ | 39~ |
+| E, 16 MiB apart | 3 | 3 | 3 | 3 | 3 | 24~ | 24~ | 24 | 24 | 24~ |
 
-推断：第一级 32 组 × 5 / 4 / 6 路（S / P / E，160 / 128 / 192 项），第二级 512 组 × 6 / 4 / 4 路（3072 / 2048 / 2048 项）。第一级缺失多花 6 个周期；两级都缺失，S、E 再多约 15 个，P 再多 25–37 个。P 档的 4 个核并不完全一样：cpu 8 / 9 / 10 / 11 上总共是 39 / 46 / 34 / 38 个周期，读 L2 的带宽也有差别（约 24.3 / 24.0 / 26.2 / 25.2 字节/周期），每次启动都如此；直接测的 L2 延迟却只差 1 个周期。原因不清楚。
+Inferred: the first level has 32 sets × 5 / 4 / 6 ways (S / P / E, 160 / 128 / 192 entries), the second 512 sets × 6 / 4 / 4 ways (3072 / 2048 / 2048 entries). A miss in the first level costs 6 cycles; a miss in both costs about 15 more on S and E, and 25–37 more on P. The 4 cores of the P tier are not quite the same: on cpu 8 / 9 / 10 / 11 the total is 39 / 46 / 34 / 38 cycles, and the bandwidth from L2 differs as well (about 24.3 / 24.0 / 26.2 / 25.2 bytes/cycle), in every invocation; yet the L2 latency measured directly differs by only 1 cycle. The reason is not known.
 
-### 带宽
+### Bandwidth
 
-单核，数据在 L1（32 KB）：
+One core, data in L1 (32 KB):
 
-|  | S 字节/周期 | P | E | S GB/s | P | E |
+|  | S bytes/cycle | P | E | S GB/s | P | E |
 |---|---|---|---|---|---|---|
-| 读 | 47.7 | 32 | 31.6 | 218 | 144 | 93 |
-| 写 | 31.9 | 30.9 | 32 | 146 | 140 | 94.1 |
-| 原地更新 | 31.6 | 23.8 | 15.9 | 145 | 107 | 46.7 |
-| 复制 | 63.8~ | 45.2 | 31.7 | 292~ | 204 | 93.1 |
-| 读，SME | 245 | 245 | 128 | 1,094 | 1,079 | 376 |
-| 写，SME | 64 | 64~ | 58.1~ | 286 | 282~ | 171~ |
-| 复制，SME | 128 | 128 | 70.6~ | 572 | 565 | 208~ |
+| read | 47.7 | 32 | 31.6 | 218 | 144 | 93 |
+| write | 31.9 | 30.9 | 32 | 146 | 140 | 94.1 |
+| update | 31.6 | 23.8 | 15.9 | 145 | 107 | 46.7 |
+| copy | 63.8~ | 45.2 | 31.7 | 292~ | 204 | 93.1 |
+| read, SME | 245 | 245 | 128 | 1,094 | 1,079 | 376 |
+| write, SME | 64 | 64~ | 58.1~ | 286 | 282~ | 171~ |
+| copy, SME | 128 | 128 | 70.6~ | 572 | 565 | 208~ |
 
-"原地更新"每个字节只算一次，实际读一次写一次，流量是两倍；复制的读和写都算。
+"Update" (in place) counts every byte once, although it is read and written, so that the traffic is twice the number; "copy" counts the bytes read and the bytes written.
 
-在 L2（4 MB，对 S 档是共享的那一级）：
+In L2 (4 MB; for S this is the shared level):
 
-|  | S 字节/周期 | P | E | S GB/s | P | E |
+|  | S bytes/cycle | P | E | S GB/s | P | E |
 |---|---|---|---|---|---|---|
-| 读 | 28 | 24.1~ | 15.5 | 128~ | 109~ | 45.5 |
-| 写 | 30.6 | 24.1~ | 16 | 141 | 109~ | 47.1 |
-| 原地更新 | 17.4 | 14.3 | 14.1 | 79.7 | 64.5 | 41.4 |
-| 复制 | 30 | 29.5~ | 18.7 | 137 | 133~ | 54.8 |
-| 读，SME | 253 | 253 | 128 | 1,132 | 1,116 | 375 |
-| 写，SME | 64 | 64 | 28.8 | 286 | 282 | 84.6 |
-| 复制，SME | 128 | 128 | 23.4~ | 571 | 563 | 68.8~ |
+| read | 28 | 24.1~ | 15.5 | 128~ | 109~ | 45.5 |
+| write | 30.6 | 24.1~ | 16 | 141 | 109~ | 47.1 |
+| update | 17.4 | 14.3 | 14.1 | 79.7 | 64.5 | 41.4 |
+| copy | 30 | 29.5~ | 18.7 | 137 | 133~ | 54.8 |
+| read, SME | 253 | 253 | 128 | 1,132 | 1,116 | 375 |
+| write, SME | 64 | 64 | 28.8 | 286 | 282 | 84.6 |
+| copy, SME | 128 | 128 | 23.4~ | 571 | 563 | 68.8~ |
 
-在内存（512 MB）：
+In memory (512 MB):
 
-|  | S 字节/周期 | P | E | S GB/s | P | E |
+|  | S bytes/cycle | P | E | S GB/s | P | E |
 |---|---|---|---|---|---|---|
-| 读 | 21.5~ | 20.9 | 14.1~ | 98.5~ | 94.1 | 41.5~ |
-| 写 | 14.8 | 15.2 | 6.46 | 68.4 | 68.5 | 19 |
-| 原地更新 | 12.4~ | 12.4 | 10.8 | 57 | 55.9 | 31.6 |
-| 复制 | 24.9~ | 25 | 15.7 | 114 | 113 | 46 |
-| 读，SME | 33.2 | 32.9 | 27.1 | 148 | 145 | 79.5 |
-| 写，SME | 15.5 | 15.5 | 22.5 | 69.5 | 68.6 | 66.2 |
-| 复制，SME | 20.1 | 20.3 | 10.8~ | 90.1 | 89.6 | 31.8~ |
+| read | 21.5~ | 20.9 | 14.1~ | 98.5~ | 94.1 | 41.5~ |
+| write | 14.8 | 15.2 | 6.46 | 68.4 | 68.5 | 19 |
+| update | 12.4~ | 12.4 | 10.8 | 57 | 55.9 | 31.6 |
+| copy | 24.9~ | 25 | 15.7 | 114 | 113 | 46 |
+| read, SME | 33.2 | 32.9 | 27.1 | 148 | 145 | 79.5 |
+| write, SME | 15.5 | 15.5 | 22.5 | 69.5 | 68.6 | 66.2 |
+| copy, SME | 20.1 | 20.3 | 10.8~ | 90.1 | 89.6 | 31.8~ |
 
-![带宽](figures/bandwidth.svg)
+![Bandwidth](figures/bandwidth.svg)
 
-写循环的写法（内存，128 MB）：
+Ways to write a store loop (memory, 128 MB):
 
-| 写法（128 MB） | S GB/s | P | E |
+| Code (128 MB) | S GB/s | P | E |
 |---|---|---|---|
-| `stp`，每次循环前进 128 字节 | 72.7~ | 71.8~ | 18.8 |
-| 同上，前进 256 字节 | 34.9 | 28.6 | 18.6 |
-| 从行首之后 8 字节开始 | 69.9~ | 71 | 18.4 |
+| `stp`, advancing by 128 bytes per pass | 72.7~ | 71.8~ | 18.8 |
+| the same, advancing by 256 bytes | 34.9 | 28.6 | 18.6 |
+| starting 8 bytes after the beginning of a line | 69.9~ | 71 | 18.4 |
 | `stnp` | 72.5~ | 72.6~ | 33.3 |
-| 先 `dc zva` 再写 | 24.1 | 15.6 | 17.1~ |
-| 只用 `dc zva` | 140~ | 139~ | 68~ |
-| 读，前进 128 字节 | 102~ | 97.2 | 41.7 |
-| 读，前进 256 字节 | 104~ | 97 | 41.7 |
-| 复制，前进 128 字节 | 122~ | 118~ | 46.9 |
-| 复制，前进 256 字节 | 91.9~ | 91.9 | 46.9 |
+| `dc zva`, then write | 24.1 | 15.6 | 17.1~ |
+| `dc zva` only | 140~ | 139~ | 68~ |
+| read, advancing by 128 bytes | 102~ | 97.2 | 41.7 |
+| read, advancing by 256 bytes | 104~ | 97 | 41.7 |
+| copy, advancing by 128 bytes | 122~ | 118~ | 46.9 |
+| copy, advancing by 256 bytes | 91.9~ | 91.9 | 46.9 |
 
-**只写不读的循环，开头快，之后慢一半。** S、P 档上，头 0.1–0.2 秒约 137–147 GB/s（S）、110–130 GB/s（P），之后稳定在 70 GB/s 左右，偶尔跳回快的状态（对照实验 1）；E 档平时 19 GB/s，偶尔 37。表里是预热 0.3 秒之后的速度，不是硬件的上限。
+**Loops that only write start fast and then run at half the speed.** On S and P the first 0.1–0.2 seconds reach about 137–147 GB/s (S) and 110–130 GB/s (P); after that the rate settles at about 70 GB/s and only now and then jumps back to the fast state (control experiment 1). E usually writes 19 GB/s and sometimes 37. The table shows the rate after a warm-up of 0.3 seconds, not the limit of the hardware.
 
-- 推断：快的时候核认出整行都会被写，省掉先把它读进来；慢的时候先读再写，内存上的流量加倍。支持它的是，S、P 档 2–6 个线程只写的速度都正好是只读的一半。
-- 有一处对不上：再加上 E 核（8 个线程以上）能写到 106–114 GB/s，如果每行都先读，流量会超过规格上限。所以"内存这一侧降了速"也没有排除。
-- 写的值是不是 0 没有关系（对照实验 1）。
-- 有读有写的复制、triad 没有这个现象，也不先读要写的行：S 档复制 114 GB/s，如果写的那一半还要先读，总流量是 171 GB/s，超过规格。
-- S、P 档 SME 的普通流式写推断也先读，`stnt1d` 不读（第 5 节）。
+- Inferred: in the fast state the core recognizes that whole lines will be written and does not read them first; in the slow state it reads each line before writing it, which doubles the traffic. In favor of this: with 2–6 threads on S and P, writing alone runs at exactly half the rate of reading alone.
+- One thing does not fit: with E cores added (8 threads and more) the writes reach 106–114 GB/s. If every line were read first, the traffic would exceed the specified limit. So it is not excluded either that the memory side slows down.
+- It does not matter whether the value written is zero (control experiment 1).
+- Loops that read and write, such as copy and triad, do not show this and do not read the lines they write: S copies at 114 GB/s, and if the half that is written had to be read as well, the traffic would be 171 GB/s, more than the specification.
+- The ordinary streaming-mode stores on S and P are inferred to read first as well; `stnt1d` does not (section 5).
 
-并行读多条流：
+Several read streams side by side:
 
-| 并行的读流 | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 12 | 14 |
+| Read streams side by side | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 12 | 14 |
 |---|---|---|---|---|---|---|---|---|---|
-| S，内存，GB/s | 102~ | 125 | 122 | 122 | 122 | 123 | 122 | 122 | 123 |
-| P，内存，GB/s | 97.6 | 119 | 119 | 110~ | 116 | 92.2 | 101~ | 103 | 95.9~ |
-| E，内存，GB/s | 41.8 | 45.5 | 45.8 | 44 | 45.8 | 45.8 | 45.8 | 45.8 | 45.7 |
+| S, memory, GB/s | 102~ | 125 | 122 | 122 | 122 | 123 | 122 | 122 | 123 |
+| P, memory, GB/s | 97.6 | 119 | 119 | 110~ | 116 | 92.2 | 101~ | 103 | 95.9~ |
+| E, memory, GB/s | 41.8 | 45.5 | 45.8 | 44 | 45.8 | 45.8 | 45.8 | 45.8 | 45.7 |
 
-沿列访问（每个缓存行只取一个数，互相独立，内存 128 MB），每个缓存行的周期数。步长 128 和 512 个缓存行正好是页的整数倍，各次访问在页内的位置相同，会互相争缓存的同几组：
+Walking down a column (one number per cache line, independent of each other, 128 MB in memory), cycles per cache line. Strides of 128 and 512 cache lines are exact multiples of a page, so that all accesses have the same position within their page and compete for the same few cache sets:
 
-| 步长（缓存行） | 1 | 5 | 9 | 33 | 129 | 513 | 128 | 512 |
+| Stride (cache lines) | 1 | 5 | 9 | 33 | 129 | 513 | 128 | 512 |
 |---|---|---|---|---|---|---|---|---|
 | S | 15.1 | 20.4 | 21 | 20.7 | 17.4 | 18.3 | 22.3 | 23.8~ |
 | P | 11.1 | 14.3 | 14.5 | 15.1 | 15.8~ | 12.5~ | 18.5 | 16.7 |
 | E | 7.39 | 12.1 | 12.2~ | 12.2~ | 14.4~ | 12.4~ | 14.9 | 13.3 |
 
-逐个相依的 load 按固定步长走 64 MB，每个 load 的周期数；随机次序是 260–400 个，更快就说明预取起了作用。S、P 档在 8 个缓存行以上时，步长是 2 的幂的只要 20–60 个周期，对照实验 20 加测的 12、24、48 要 150–210 个；E 档 48 以内的步长都快。上一趟顺带取来的相邻行不是原因（同一实验）：
+Dependent loads that walk through 64 MB with a constant stride, cycles per load. In random order it is 260–400, so anything faster shows that prefetching helps. From 8 cache lines on, S and P need only 20–60 cycles when the stride is a power of two, but 150–210 for the strides 12, 24 and 48 that control experiment 20 added; E is fast for all strides up to 48. Neighboring lines brought in by the previous pass are not the reason (same experiment):
 
-| 步长（缓存行） | 1 | 2 | 3 | 4 | 6 | 8 | 16 | 32 | 64 | 128 | 256 | −1 | −2 | −8 |
+| Stride (cache lines) | 1 | 2 | 3 | 4 | 6 | 8 | 16 | 32 | 64 | 128 | 256 | −1 | −2 | −8 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | S | 31.1 | 51.8~ | 37.1~ | 98.4~ | 60.3 | 21.2 | 24.1 | 23.2 | 24.3 | 59.6 | 52.4 | 30.3 | 52.7~ | 20.8~ |
 | P | 29.7~ | 52.4~ | 46.8~ | 93.8~ | 72~ | 20.2 | 27.4 | 32.8 | 35.4 | 35.4 | 47.9~ | 29.7~ | 51.5~ | 20 |
 | E | 8.08 | 18.3~ | 47.7~ | 28.8~ | 27.5~ | 30.1~ | 27.7~ | 23.7 | 52.9~ | 86.1~ | 46 | 8.04 | 18.5 | 30.3~ |
 
-### 同时在途的缺失
+### Misses in flight
 
-| 每个随机 load 的周期数 | S | P | E |
+| Cycles per random load | S | P | E |
 |---|---|---|---|
 | 1 MB | 1.78 | 1.94 | 2.42 |
-| 1 MB，另带两条 L1 load | 1.77 | 2.33 | 3.53 |
+| 1 MB, with two L1 loads beside it | 1.77 | 2.33 | 3.53 |
 | 4 MB | 2.21 | 2.01 | 2.67 |
-| 4 MB，另带两条 L1 load | 2.21 | 2.54 | 3.76 |
+| 4 MB, with two L1 loads beside it | 2.21 | 2.54 | 3.76 |
 | 16 MB | 3.17 | 2.25~ | 3.9~ |
-| 16 MB，另带两条 L1 load | 3.16 | 2.76~ | 5.58~ |
+| 16 MB, with two L1 loads beside it | 3.16 | 2.76~ | 5.58~ |
 | 64 MB | 8.15 | 11.6~ | 9.32 |
-| 64 MB，另带两条 L1 load | 8.17 | 12.4~ | 15.8 |
-| 64 MB，另带两条浮点加 | 8.18 | 12.1 | 9.51 |
+| 64 MB, with two L1 loads beside it | 8.17 | 12.4~ | 15.8 |
+| 64 MB, with two floating-point adds beside it | 8.18 | 12.1 | 9.51 |
 | 256 MB | 13 | 15.1 | 11.5 |
-| 256 MB，另带两条 L1 load | 13 | 15.5 | 17.5 |
-| 256 MB，另带两条浮点加 | 13 | 15.5 | 11.6 |
+| 256 MB, with two L1 loads beside it | 13 | 15.5 | 17.5 |
+| 256 MB, with two floating-point adds beside it | 13 | 15.5 | 11.6 |
 
-| K 条独立的指针链，256 MB，每个 load 的周期数 | 1 | 2 | 4 | 8 | 12 | 16 | 20 | 24 |
+| K independent pointer chains, 256 MB, cycles per load | 1 | 2 | 4 | 8 | 12 | 16 | 20 | 24 |
 |---|---|---|---|---|---|---|---|---|
 | S | 410 | 206 | 104 | 55.2 | 38.1 | 27.7 | 22.4 | 19.1 |
 | P | 411 | 207 | 105 | 54.7 | 37.1 | 28.3~ | 23.1 | 19.6 |
@@ -478,159 +478,159 @@
 
 ## 5. SME
 
-| 操作 | 延迟 S | P | E | 每周期 S | P | E |
+| Operation | latency S | P | E | per cycle S | P | E |
 |---|---|---|---|---|---|---|
-| `fmopa` 双精度（8×8） | 4 | 4 | 4 | 1 | 1 | 0.25 |
-| `fmopa` 单精度（16×16） | 4 | 4 | 4 | 1 | 1 | 0.25 |
-| `fadd z`（512 位） | 8 | 8 | 8 | 0.25 | 0.25 | 0.25 |
+| `fmopa` double (8×8) | 4 | 4 | 4 | 1 | 1 | 0.25 |
+| `fmopa` single (16×16) | 4 | 4 | 4 | 1 | 1 | 0.25 |
+| `fadd z` (512-bit) | 8 | 8 | 8 | 0.25 | 0.25 | 0.25 |
 | `fmul z` | 8 | 8 | 8 | 0.25 | 0.25 | 0.25 |
-| `fmla z`，24 个累加器 |  |  |  | 0.25 | 0.25 | 0.25 |
-| `fmla za`（4 个向量一组），8 组 |  |  |  | 0.5 | 0.5 | 0.5 |
+| `fmla z`, 24 accumulators |  |  |  | 0.25 | 0.25 | 0.25 |
+| `fmla za` (groups of 4 vectors), 8 groups |  |  |  | 0.5 | 0.5 | 0.5 |
 | `ldr z` |  |  |  | 2 | 2 | 1~ |
-| `ld1d` 2 个向量 |  |  |  | 2 | 2 | 0.998 |
-| `ld1d` 4 个向量 |  |  |  | 1 | 1 | 0.499~ |
+| `ld1d` 2 vectors |  |  |  | 2 | 2 | 0.998 |
+| `ld1d` 4 vectors |  |  |  | 1 | 1 | 0.499~ |
 | `ldr za` |  |  |  | 1 | 1 | 1~ |
-| `mova` 向量 → ZA（4 个一组） |  |  |  | 1 | 1 | 0.5 |
-| `mova` ZA → 向量（4 个一组） |  |  |  | 0.25 | 0.25 | 0.25 |
+| `mova` vectors → ZA (groups of 4) |  |  |  | 1 | 1 | 0.5 |
+| `mova` ZA → vectors (groups of 4) |  |  |  | 0.25 | 0.25 | 0.25 |
 
-| 一次往返 | S | P | E |
+| One visit | S | P | E |
 |---|---|---|---|
-| `smstart` + `smstop`，不做事 | 48 | 48 | 40 |
-| 进入、一次 `fmopa`、读回结果、退出；停顿 0 周期之后 | 161 | 154~ | 121 |
-| 进入、一次 `fmopa`、读回结果、退出；停顿 300 周期之后 | 173 | 167 | 220 |
-| 进入、一次 `fmopa`、读回结果、退出；停顿 500 周期之后 | 3,537 | 812 | 672~ |
-| 进入、一次 `fmopa`、读回结果、退出；停顿 1,000 周期之后 | 3,041 | 728 | 612~ |
-| 进入、一次 `fmopa`、读回结果、退出；停顿 3,000 周期之后 | 2,206~ | 732 | 612 |
-| 进入、一次 `fmopa`、读回结果、退出；停顿 10,000 周期之后 | 2,125~ | 725 | 612 |
-| 进入、一次 `fmopa`、读回结果、退出；停顿 100,000 周期之后 | 1,460 | 742 | 613 |
-| 进入、一次 `fmopa`、读回结果、退出；停顿 1,000,000 周期之后 | 730 | 750 | 620 |
+| `smstart` + `smstop`, nothing in between | 48 | 48 | 40 |
+| enter, one `fmopa`, read the result back, leave; after a pause of 0 cycles | 161 | 154~ | 121 |
+| enter, one `fmopa`, read the result back, leave; after a pause of 300 cycles | 173 | 167 | 220 |
+| enter, one `fmopa`, read the result back, leave; after a pause of 500 cycles | 3,537 | 812 | 672~ |
+| enter, one `fmopa`, read the result back, leave; after a pause of 1,000 cycles | 3,041 | 728 | 612~ |
+| enter, one `fmopa`, read the result back, leave; after a pause of 3,000 cycles | 2,206~ | 732 | 612 |
+| enter, one `fmopa`, read the result back, leave; after a pause of 10,000 cycles | 2,125~ | 725 | 612 |
+| enter, one `fmopa`, read the result back, leave; after a pause of 100,000 cycles | 1,460 | 742 | 613 |
+| enter, one `fmopa`, read the result back, leave; after a pause of 1,000,000 cycles | 730 | 750 | 620 |
 
-流式模式下的带宽，一个核：
+Bandwidth in streaming mode, one core:
 
-| 流式模式，GB/s | S | P | E |
+| Streaming mode, GB/s | S | P | E |
 |---|---|---|---|
-| 读，4 MB | 1,132 | 1,116 | 375 |
-| 写，`st1d`，4 MB | 286 | 282 | 84.6 |
-| 写，`stnt1d`，4 MB | 167~ | 167~ | 83.6~ |
-| 复制，`st1d`，4 MB | 571 | 563 | 68.8~ |
-| 复制，`stnt1d`，4 MB | 297~ | 197~ | 68.3 |
-| 读，128 MB | 148~ | 146 | 79.9~ |
-| 写，`st1d`，128 MB | 70.6~ | 71.1~ | 66.4~ |
-| 写，`stnt1d`，128 MB | 153 | 154 | 83.7 |
-| 复制，`st1d`，128 MB | 72.7~ | 72.3~ | 31.7~ |
-| 复制，`stnt1d`，128 MB | 116~ | 114~ | 36.3~ |
-| 读，512 MB | 148 | 145 | 79.5 |
-| 写，`st1d`，512 MB | 69.5 | 68.6 | 66.2 |
-| 写，`stnt1d`，512 MB | 148 | 148 | 83.6 |
-| 复制，`st1d`，512 MB | 90.1 | 89.6 | 31.8~ |
-| 复制，`stnt1d`，512 MB | 129~ | 126~ | 37.6~ |
+| read, 4 MB | 1,132 | 1,116 | 375 |
+| write, `st1d`, 4 MB | 286 | 282 | 84.6 |
+| write, `stnt1d`, 4 MB | 167~ | 167~ | 83.6~ |
+| copy, `st1d`, 4 MB | 571 | 563 | 68.8~ |
+| copy, `stnt1d`, 4 MB | 297~ | 197~ | 68.3 |
+| read, 128 MB | 148~ | 146 | 79.9~ |
+| write, `st1d`, 128 MB | 70.6~ | 71.1~ | 66.4~ |
+| write, `stnt1d`, 128 MB | 153 | 154 | 83.7 |
+| copy, `st1d`, 128 MB | 72.7~ | 72.3~ | 31.7~ |
+| copy, `stnt1d`, 128 MB | 116~ | 114~ | 36.3~ |
+| read, 512 MB | 148 | 145 | 79.5 |
+| write, `st1d`, 512 MB | 69.5 | 68.6 | 66.2 |
+| write, `stnt1d`, 512 MB | 148 | 148 | 83.6 |
+| copy, `st1d`, 512 MB | 90.1 | 89.6 | 31.8~ |
+| copy, `stnt1d`, 512 MB | 129~ | 126~ | 37.6~ |
 
-- S 和 P 测到的数字相同，因为它们用的是同一个单元（第 6 节）；E 有自己的一个，外积慢 4 倍，但 512 位向量上的运算和 ZA 上的成组 `fmla`（两组向量相乘）一样快。
-- 单元直接从 L2 取数据，不经过 L1（推断：数据从 32 KB 到 8 MB，S、P 档流式读的速度都一样，而 NEON 出了 L1 就慢两到五成）。所以"数据在 L1"对 SME 没有意义。
-- **填充内存要用 `stnt1d`。** S、P 档快一倍多，推断是普通的流式写先把整个缓存行读进来，非时序写不读；E 档快约四分之一，那里普通的写推断没有先读：先读的话总流量要 132 GB/s，而 E 档见过的最高流量是 99。有读有写的循环得不到稳定的好处：同一个 copy 或 triad 在不同的启动里能差一倍。数据在 L2 里时，`stnt1d` 在 S、P 档上反而慢得多。
-- **停顿之后再用要重新唤醒。** S、P 档停顿不到 300–400 个周期几乎没有影响，E 档停 300 个就要多花 100 个。再长，进出一次的总代价见上表：P、E 档基本固定。S 档表里的数是另一个 S 核空闲时测的，停顿 500 和 1,000 个周期时，停顿加代价正好都是 1 微秒；停顿再长，代价慢慢降到 730 个（停顿 100 万周期）。另一个 S 核忙着时就只要 710–810 个，和 P 档一样，推断与电源管理有关（对照实验 21）。反复唤醒时核自己的频率也会降，S、P 档约一成，E 档两到三成。
+- S and P show the same numbers because they use the same unit (section 6). E has its own: outer products are 4 times slower, but operations on 512-bit vectors and `fmla` on groups in ZA (two groups of vectors multiplied) are just as fast.
+- The unit takes its data directly from L2 and bypasses L1 (inferred: from 32 KB to 8 MB the streaming loads of S and P run at the same speed, while NEON loses 20% to 50% as soon as the data leave L1). "Data in L1" therefore means nothing for SME.
+- **Use `stnt1d` to fill memory.** On S and P it is more than twice as fast, inferred because ordinary streaming stores read the whole cache line first and non-temporal ones do not. On E it is about a quarter faster; there the ordinary stores are inferred not to read first, since the traffic would then be 132 GB/s, and the most ever seen on E is 99. Loops that read and write do not gain reliably: the same copy or triad can differ by a factor of two from one invocation to the next. With data in L2, `stnt1d` is much slower on S and P.
+- **After a pause the unit has to wake up.** On S and P pauses of up to 300–400 cycles hardly matter; on E a pause of 300 already costs 100 more. For longer ones the table above gives the total cost of a visit: on P and E it is nearly constant. The numbers of S in the table were measured with the other S core idle. After pauses of 500 and 1,000 cycles, pause and cost add up to exactly 1 microsecond; after longer ones the cost slowly falls to 730 cycles (pause of 1 million cycles). While the other S core is busy it is only 710–810, the same as on P; inferred to be a matter of power management (control experiment 21). Waking the unit again and again also lowers the clock of the core itself, by about 10% on S and P and by 20% to 30% on E.
 
-## 6. 多线程
+## 6. Several threads
 
-整队每纳秒完成的操作数；`byte/ns` 就是 GB/s（`update` 每个字节只算一次，流量是两倍），`flop/ns` 就是 GFLOPS，`fmopa` 每条是 128 flop。"全部"指 12 个核心都可用，线程先占 S，再占 P，最后占 E。
+Operations that the whole team completes per nanosecond; `byte/ns` is GB/s (`update` counts every byte once, the traffic is twice that), `flop/ns` is GFLOPS, one `fmopa` is 128 flop. "all" means that all 12 cores may be used; the threads fill S first, then P, then E.
 
-| 测试 | 核心 | 单位 | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 12 |
+| Test | Cores | Unit | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 12 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `memory.latency.random_1m` | S | load/ns | 0.381 | 0.739 |  |  |  |  |  |  |
 | `kernels.gemm.neon_8x6_l1` | S | flop/ns | 71.3 | 142 |  |  |  |  |  |  |
 | `kernels.gemm.neon_8x6_l1` | P | flop/ns | 51.8 | 104 | 155 | 207 |  |  |  |  |
 | `kernels.gemm.neon_8x6_l1` | E | flop/ns | 34.5 | 69 | 104 | 138 | 207 |  |  |  |
-| `kernels.gemm.neon_8x6_l1` | 全部 | flop/ns | 71.4 | 142 | 193 | 244 | 346 | 416 | 485 | 553 |
+| `kernels.gemm.neon_8x6_l1` | all | flop/ns | 71.4 | 142 | 193 | 244 | 346 | 416 | 485 | 553 |
 | `kernels.smegemm.double_16x16_l1` | S | flop/ns | 517 | 522 |  |  |  |  |  |  |
 | `kernels.smegemm.double_16x16_l1` | P | flop/ns | 513 | 518 | 501 | 501 |  |  |  |  |
 | `kernels.smegemm.double_16x16_l1` | E | flop/ns | 87.5 | 88.5 | 85.4 | 82.2 | 82.2 |  |  |  |
-| `kernels.smegemm.double_16x16_l1` | 全部 | flop/ns | 518 | 523 | 503 | 503 | 502 | 591 | 585 | 585 |
+| `kernels.smegemm.double_16x16_l1` | all | flop/ns | 518 | 523 | 503 | 503 | 502 | 591 | 585 | 585 |
 | `kernels.smegemm.float_32x32_l1` | S | flop/ns | 1,864 | 1,914 |  |  |  |  |  |  |
 | `kernels.smegemm.float_32x32_l1` | P | flop/ns | 1,850 | 1,938 | 1,842 | 1,838 |  |  |  |  |
 | `kernels.smegemm.float_32x32_l1` | E | flop/ns | 321 | 334 | 319 | 309 | 309 |  |  |  |
-| `kernels.smegemm.float_32x32_l1` | 全部 | flop/ns | 1,868 | 1,916 | 1,848 | 1,863 | 1,853 | 2,186 | 2,172 | 2,180 |
+| `kernels.smegemm.float_32x32_l1` | all | flop/ns | 1,868 | 1,916 | 1,848 | 1,863 | 1,853 | 2,186 | 2,172 | 2,180 |
 | `incore.sme.fmopa_d_ch_8` | S | op/ns | 4.44 | 4.41 |  |  |  |  |  |  |
 | `incore.sme.fmopa_d_ch_8` | P | op/ns | 4.4 | 4.41 | 4.32 | 4.32 |  |  |  |  |
 | `incore.sme.fmopa_d_ch_8` | E | op/ns | 0.735 | 0.735 | 0.725 | 0.71 | 0.709 |  |  |  |
-| `incore.sme.fmopa_d_ch_8` | 全部 | op/ns | 4.44 | 4.41 | 4.33 | 4.33 | 4.33 | 5.06 | 5.03 | 5.03~ |
+| `incore.sme.fmopa_d_ch_8` | all | op/ns | 4.44 | 4.41 | 4.33 | 4.33 | 4.33 | 5.06 | 5.03 | 5.03~ |
 | `kernels.smevector.dot_l2` | S | element/ns | 67.5 | 66.1 |  |  |  |  |  |  |
 | `kernels.smevector.dot_l2` | P | element/ns | 67.1 | 66.2 | 63.4~ | 36.4~ |  |  |  |  |
 | `kernels.smevector.dot_l2` | E | element/ns | 23.4 | 5.05~ | 2.1~ |  |  |  |  |  |
-| `kernels.smevector.dot_l2` | 全部 | element/ns | 67.5 | 66.1 | 65.8 | 65.1~ | 10~ | 23.6~ | 12.3~ | 11.6~ |
+| `kernels.smevector.dot_l2` | all | element/ns | 67.5 | 66.1 | 65.8 | 65.1~ | 10~ | 23.6~ | 12.3~ | 11.6~ |
 | `kernels.vector.dot_16_l2` | S | element/ns | 7.77 | 15.8 |  |  |  |  |  |  |
 | `kernels.vector.dot_16_l2` | P | element/ns | 5.73 | 12.2~ | 17.8 | 24.5 |  |  |  |  |
 | `kernels.vector.dot_16_l2` | E | element/ns | 2.76 | 5.27~ | 5.03~ |  |  |  |  |  |
-| `kernels.vector.dot_16_l2` | 全部 | element/ns | 7.75 | 15.8~ | 20.8 | 27.2 | 21.7~ | 30.7~ | 29.6~ | 28.7~ |
+| `kernels.vector.dot_16_l2` | all | element/ns | 7.75 | 15.8~ | 20.8 | 27.2 | 21.7~ | 30.7~ | 29.6~ | 28.7~ |
 | `memory.stream.copy_128m` | S | byte/ns | 121 | 137 |  |  |  |  |  |  |
 | `memory.stream.copy_128m` | P | byte/ns | 118 | 137 | 135 | 132 |  |  |  |  |
 | `memory.stream.copy_128m` | E | byte/ns | 46.6 | 58.2~ |  |  |  |  |  |  |
-| `memory.stream.copy_128m` | 全部 | byte/ns | 121 | 137 | 136 | 133 | 131 | 124 | 125~ | 130~ |
+| `memory.stream.copy_128m` | all | byte/ns | 121 | 137 | 136 | 133 | 131 | 124 | 125~ | 130~ |
 | `memory.stream.load_128m` | S | byte/ns | 99.8 | 146 |  |  |  |  |  |  |
 | `memory.stream.load_128m` | P | byte/ns | 93.5 | 143 | 141 | 137 |  |  |  |  |
 | `memory.stream.load_128m` | E | byte/ns | 41.6 | 67.1 | 70.5 |  |  |  |  |  |
-| `memory.stream.load_128m` | 全部 | byte/ns | 93.5~ | 142 | 143 | 139 | 135 | 148 | 149 | 153 |
+| `memory.stream.load_128m` | all | byte/ns | 93.5~ | 142 | 143 | 139 | 135 | 148 | 149 | 153 |
 | `memory.stream.store_128m` | S | byte/ns | 73.1~ | 72.6~ |  |  |  |  |  |  |
 | `memory.stream.store_128m` | P | byte/ns | 75.3~ | 72.2~ | 70.4 | 67.8 |  |  |  |  |
 | `memory.stream.store_128m` | E | byte/ns | 19~ | 27.6~ | 27.7~ |  |  |  |  |  |
-| `memory.stream.store_128m` | 全部 | byte/ns | 76.2~ | 72.7~ | 69.6~ | 68.7~ | 67.1 | 106 | 108 | 114~ |
+| `memory.stream.store_128m` | all | byte/ns | 76.2~ | 72.7~ | 69.6~ | 68.7~ | 67.1 | 106 | 108 | 114~ |
 | `memory.stream.store_shifted_128m` | S | byte/ns | 72.8~ | 70.7~ |  |  |  |  |  |  |
 | `memory.stream.store_shifted_128m` | P | byte/ns | 74.6~ | 72.5 | 70.4 | 67.7~ |  |  |  |  |
 | `memory.stream.store_shifted_128m` | E | byte/ns | 18.5~ | 27.6 | 27.7~ |  |  |  |  |  |
-| `memory.stream.store_shifted_128m` | 全部 | byte/ns | 74.5~ | 72.7 | 70.2~ | 68.8~ | 67.1 | 106 | 107~ | 113~ |
+| `memory.stream.store_shifted_128m` | all | byte/ns | 74.5~ | 72.7 | 70.2~ | 68.8~ | 67.1 | 106 | 107~ | 113~ |
 | `memory.stream.update_128m` | S | byte/ns | 61.4 | 67.8 |  |  |  |  |  |  |
 | `memory.stream.update_128m` | P | byte/ns | 59.6 | 68.4 | 69.4 | 68.7 |  |  |  |  |
 | `memory.stream.update_128m` | E | byte/ns | 31.6 | 48.3~ | 49.6 |  |  |  |  |  |
-| `memory.stream.update_128m` | 全部 | byte/ns | 61.3~ | 67.2 | 68.4 | 67.7 | 66.5 | 67.4 | 68.7 | 72.6~ |
+| `memory.stream.update_128m` | all | byte/ns | 61.3~ | 67.2 | 68.4 | 67.7 | 66.5 | 67.4 | 68.7 | 72.6~ |
 | `kernels.smevector.dot_mem` | S | element/ns | 9.06 | 8.75~ |  |  |  |  |  |  |
 | `kernels.smevector.dot_mem` | P | element/ns | 8.95 | 6.19~ | 8.55 | 8.45 |  |  |  |  |
 | `kernels.smevector.dot_mem` | E | element/ns | 4.71~ | 4.51~ | 2.1~ |  |  |  |  |  |
-| `kernels.smevector.dot_mem` | 全部 | element/ns | 9.04 | 8.79~ | 8.66~ | 8.46~ | 8.29~ | 9.3 | 9.32 | 9.53~ |
+| `kernels.smevector.dot_mem` | all | element/ns | 9.04 | 8.79~ | 8.66~ | 8.46~ | 8.29~ | 9.3 | 9.32 | 9.53~ |
 | `kernels.smevector.triad_mem` | S | element/ns | 4.19 | 4.08~ |  |  |  |  |  |  |
 | `kernels.smevector.triad_mem` | P | element/ns | 4.16 | 4.07~ | 4.04 | 4.01~ |  |  |  |  |
 | `kernels.smevector.triad_mem` | E | element/ns | 2.59~ | 2.53~ | 1.98~ |  |  |  |  |  |
-| `kernels.smevector.triad_mem` | 全部 | element/ns | 4.18 | 4.05~ | 4.08 | 4.01~ | 3.94 | 4.34 | 4.31 | 4.42 |
+| `kernels.smevector.triad_mem` | all | element/ns | 4.18 | 4.05~ | 4.08 | 4.01~ | 3.94 | 4.34 | 4.31 | 4.42 |
 | `kernels.smevector.triad_nt_mem` | S | element/ns | 5.07~ | 5.5~ |  |  |  |  |  |  |
 | `kernels.smevector.triad_nt_mem` | P | element/ns | 4.29~ | 3.37~ | 5.43 | 5.38 |  |  |  |  |
 | `kernels.smevector.triad_nt_mem` | E | element/ns | 1.6~ | 1.4~ | 1.43~ |  |  |  |  |  |
-| `kernels.smevector.triad_nt_mem` | 全部 | element/ns | 4.37~ | 5.49~ | 5.43 | 5.34 | 5.12~ | 5.77 | 5.75 | 5.93 |
+| `kernels.smevector.triad_nt_mem` | all | element/ns | 4.37~ | 5.49~ | 5.43 | 5.34 | 5.12~ | 5.77 | 5.75 | 5.93 |
 | `kernels.spmv.rows_random_mem` | S | nonzero/ns | 0.503 | 0.689 |  |  |  |  |  |  |
 | `kernels.spmv.rows_random_mem` | P | nonzero/ns | 0.357 | 0.568 | 0.698 | 0.783~ |  |  |  |  |
 | `kernels.spmv.rows_random_mem` | E | nonzero/ns | 0.17 | 0.294 | 0.388~ |  |  |  |  |  |
-| `kernels.spmv.rows_random_mem` | 全部 | nonzero/ns | 0.49~ | 0.681 | 0.795 | 0.821 | 0.817 | 0.936 | 0.98 | 1.01~ |
+| `kernels.spmv.rows_random_mem` | all | nonzero/ns | 0.49~ | 0.681 | 0.795 | 0.821 | 0.817 | 0.936 | 0.98 | 1.01~ |
 | `kernels.stencil.jacobi2d_mem` | S | point/ns | 5.74~ | 8.59 |  |  |  |  |  |  |
 | `kernels.stencil.jacobi2d_mem` | P | point/ns | 4.16~ | 6.9~ | 8.61~ | 8.2 |  |  |  |  |
 | `kernels.stencil.jacobi2d_mem` | E | point/ns | 2 | 3.48 | 3.52 |  |  |  |  |  |
-| `kernels.stencil.jacobi2d_mem` | 全部 | point/ns | 5.37~ | 8.42~ | 8.7 | 8.41 | 8.1 | 7.72 | 7.84 | 8.05~ |
+| `kernels.stencil.jacobi2d_mem` | all | point/ns | 5.37~ | 8.42~ | 8.7 | 8.41 | 8.1 | 7.72 | 7.84 | 8.05~ |
 | `kernels.stencil.jacobi3d_mem` | S | point/ns | 3.21~ | 6.18~ |  |  |  |  |  |  |
 | `kernels.stencil.jacobi3d_mem` | P | point/ns | 2.08 | 4.01 | 5.92~ | 7.26~ |  |  |  |  |
 | `kernels.stencil.jacobi3d_mem` | E | point/ns | 1.01~ | 1.83~ |  |  |  |  |  |  |
-| `kernels.stencil.jacobi3d_mem` | 全部 | point/ns | 3.01~ | 5.5~ | 7.07~ | 7.64 | 6.96~ | 7 | 7~ | 7.72~ |
+| `kernels.stencil.jacobi3d_mem` | all | point/ns | 3.01~ | 5.5~ | 7.07~ | 7.64 | 6.96~ | 7 | 7~ | 7.72~ |
 | `kernels.vector.triad_mem` | S | element/ns | 5.33 | 5.48 |  |  |  |  |  |  |
 | `kernels.vector.triad_mem` | P | element/ns | 5.24 | 5.35 | 5.3 | 5.29 |  |  |  |  |
 | `kernels.vector.triad_mem` | E | element/ns | 2.16~ | 2.53 |  |  |  |  |  |  |
-| `kernels.vector.triad_mem` | 全部 | element/ns | 5.1~ | 5.47 | 5.41 | 5.37 | 5.24 | 5.23 | 5.39~ | 5.45~ |
+| `kernels.vector.triad_mem` | all | element/ns | 5.1~ | 5.47 | 5.41 | 5.37 | 5.24 | 5.23 | 5.39~ | 5.45~ |
 
-![读内存的带宽随线程数的变化](figures/scaling-memory.svg)
+![Memory read bandwidth against the number of threads](figures/scaling-memory.svg)
 
-![双精度外积随线程数的变化](figures/scaling-sme.svg)
+![Double-precision outer products against the number of threads](figures/scaling-sme.svg)
 
-- 每个线程有自己的一份数据。`_128m` 是每线程 128 MB，`_mem` 是每线程 66 MB（二维 stencil）到约 200 MB，都远大于缓存。L2 里的 dot 每线程 4 MB：S、P 合计 6 个线程（24 MB）、E 档 3 个线程（12 MB）就放不下各自的 L2，速度掉下来。流式模式的 dot 更早就掉：P 档 4 个线程、E 档 2 个线程，数据还放得下，NEON 版也不掉，原因不清楚。
-- **SME**：S 和 P 上 1 到 6 个线程，纯外积的总量不变（最多差 3%），说明 6 个核共用一个单元；线程多到用上 E 核之后，总量才加上 E 的那一份。微内核里第二个线程最多再多 5%。
-- **NEON 的 GEMM** 随核数线性增长，各核有自己的浮点单元。
-- **S 和 P 共用一块 20 MB 的 L2。** NEON 的 dot 在 2 个 S 加 2 个 P（16 MB）时接近各自之和，加到 2 个 S 加 4 个 P（24 MB）反而掉下来；各有一块的话应该继续增加。
-- **时钟。** S 和 P 一起工作时时钟完全相同，随线程数略降：2 个 S 4.53 GHz，3 个线程 4.51，6 个以上 4.48；用 SME 时 4.42。所以多核时 S 档没有频率上的优势。有些 kernel 会降得更多：在"全部"这几行里，三维 stencil 只有 3.7–4.1 GHz，二维的 3.9–4.4，L2 里的 NEON dot 从 3 个线程起是 4.3–4.4。它们随线程数的变化里混有降频。
-- **S 档的私有 L2**：两个 S 线程各走一个 1 MiB 的环，合计的访问次数是一个线程的 1.94 倍，所以那 1.5 MB 是每核一份。
-- **内存带宽**：规格上限是 153.6 GB/s（16 GB 机型，见第 8 节）。8 到 12 个线程读 148–153 GB/s，已经接近上限。整队的速度是各线程在自己那段时间里的平均速度之和，线程多时会偏高几个百分点（12 个线程的读约 2%，复制和更新 3%–5%，reviewer 模拟得出），个别样本高达 165 GB/s，超过了规格；所以不能说达到了规格的 100%。单线程 SME 读和非时序写的 148 GB/s 没有这个误差，印证了"约 150"。
-- 只写内存的行（`store`、`store_shifted`）是稳定下来之后的速度，见第 4 节；仍带 `~` 的，有的是途中跳回了快的状态，有的只是各次相差略超过 5%；10、12 个线程的是样本分散，或者有效样本不满。
-- 流式模式的 dot、triad 在线程少时会落进慢的状态（只有一半多），见第 9 节。
-- E 档单独跑时，访问内存的测试只测到 3 个线程：再多，线程常被调离 E 核，有效样本不够。3 个线程时已有几个测试不可用。
-- 线程用 QoS 安排，不能绑核；"全部"这几行里哪一档有几个线程记在结果的 `threads_on` 里。
+- Every thread has its own data: 128 MB per thread for `_128m`, 66 MB (2D stencil) to about 200 MB for `_mem`, all much larger than the caches. The dot products in L2 use 4 MB per thread: 6 threads on S and P (24 MB) and 3 threads on E (12 MB) no longer fit into their L2, and the rate drops. The streaming-mode dot product drops earlier, with 4 threads on P and 2 on E, although the data still fit and the NEON version does not drop; the reason is not known.
+- **SME**: with 1 to 6 threads on S and P the total rate of plain outer products stays the same (within 3%), so the 6 cores share one unit; only when there are enough threads to reach the E cores does the share of E come on top. In the micro-kernel a second thread adds 5% at most.
+- **GEMM with NEON** scales linearly with the number of cores; every core has its own floating-point units.
+- **S and P share one L2 of 20 MB.** The NEON dot product on 2 S and 2 P cores (16 MB) comes close to the sum of both; on 2 S and 4 P cores (24 MB) it drops. With an L2 each, it would have to keep growing.
+- **Clock.** When S and P work together their clocks are exactly the same and fall slightly with the number of threads: 4.53 GHz for 2 S threads, 4.51 for 3 threads, 4.48 for 6 and more; 4.42 with SME. With many cores S therefore has no advantage in frequency. Some kernels lower the clock further: in the "all" rows, the 3D stencil runs at only 3.7–4.1 GHz, the 2D stencil at 3.9–4.4, the NEON dot product in L2 at 4.3–4.4 from 3 threads on. How they change with the number of threads is partly due to this.
+- **The private L2 of S**: two S threads, each on its own ring of 1 MiB, make 1.94 times the accesses of one, so that every core has its own 1.5 MB.
+- **Memory bandwidth**: the specified limit is 153.6 GB/s (16 GB model, see section 8). 8 to 12 threads read 148–153 GB/s, close to the limit. The rate of a team is the sum of the average rates of its threads, each over its own time, which comes out a few percent too high for many threads (about 2% for reads with 12 threads, 3%–5% for copies and updates, according to a reviewer's simulation); single samples reach 165 GB/s, above the specification. So one cannot say that 100% of the specification is reached. The 148 GB/s that a single thread reaches with SME reads and non-temporal writes are free of this error and corroborate "about 150".
+- The rows that only write memory (`store`, `store_shifted`) show the rate after it has settled, see section 4. Of those that still have a `~`, some jumped back to the fast state on the way, and in others the invocations differ by slightly more than 5%; with 10 and 12 threads the samples scatter, or there were not enough valid ones.
+- With few threads, dot and triad in streaming mode can fall into a slow state (little more than half the rate), see section 9.
+- On E alone, the tests that access memory were measured only up to 3 threads: with more, threads are often moved off the E cores and too few samples are valid. Even with 3 threads some tests are unusable.
+- Threads are placed through QoS classes and cannot be pinned; for the "all" rows, `threads_on` in the results says how many threads were on which tier.
 
-## 7. kernel：实测与预测
+## 7. Kernels: measured and predicted
 
-手写版本。`l1`、`l2`、`mem` 是数据所在的层级；误差 = 预测 ÷ 实测 − 1，`?` 表示预测依据的参数未印证或不稳。
+Hand-written versions. `l1`, `l2` and `mem` say where the data are; error = predicted ÷ measured − 1; `?` means that the prediction rests on a parameter that is uncorroborated or unsteady.
 
-| kernel | 单位 | S 每周期 | 误差 | P 每周期 | 误差 | E 每周期 | 误差 |
+| Kernel | Unit | S per cycle | error | P per cycle | error | E per cycle | error |
 |---|---|---|---|---|---|---|---|
 | `gemm.neon_8x4_l1` | flop | 14.7 | +9% | 11.8 | -0%? | 11.7 | +2% |
 | `gemm.neon_8x4_l2` | flop | 15 | +7% | 11.7 | +0%? | 11.6 | +3% |
@@ -702,38 +702,38 @@
 | `vector.axpy_mem` | element | 1.34 | -9%? | 1.22 | -3% | 0.884 | -6%? |
 | `vector.triad_mem` | element | 1.19 | +1%? | 1.17 | +1%? | 0.739 | -8% |
 
-![预测与实测](figures/model.svg)
+![Predicted against measured](figures/model.svg)
 
-读这张表要注意：
+When reading this table, note:
 
-- **S 档的时钟会掉。** 密集的 stencil、`axpy`、`triad` 跑的时候，S 档时钟从 4.58 掉到 4.1–4.5 GHz（推断是功耗或温度的限制）。所以 S 档的 GFLOPS 有 5%–10% 的波动，每周期的数不变。
-- **`rows_random_l1` 的矩阵只有 128 行**，行长的次序被分支预测器记住了。行长不重复的大矩阵，每行结束的代价从约 3 个周期涨到 10–16 个（第 2 节"行长在 1 到 15 之间随机"的表）。
-- **SME 的 `l1` 只表示数组很小。** 单元直接读 L2，也没有算进出流式模式的代价（第 5 节）。
-- **L2 与内存的 stencil 网格形状不同**，两行不能直接比较。
+- **The clock of S falls.** While dense stencils, `axpy` and `triad` run, the clock of S drops from 4.58 to 4.1–4.5 GHz (inferred: a limit on power or temperature). The GFLOPS of S therefore vary by 5%–10%; the numbers per cycle do not.
+- **The matrix of `rows_random_l1` has only 128 rows**, so that the branch predictor has learned the sequence of row lengths. In a large matrix whose lengths do not repeat, the end of a row costs 10–16 cycles instead of about 3 (table for "Rows of random length from 1 to 15" in section 2).
+- **For SME, `l1` only says that the arrays are small.** The unit reads L2 directly, and the cost of entering and leaving streaming mode is not included (section 5).
+- **The stencil grids in L2 and in memory have different shapes**, so that the two rows cannot be compared directly.
 
-误差超过 10% 的，按原因分：
+Errors above 10%, by cause:
 
-1. **累加器少的 `sum`、`dot`**：`sum_1_l1` 的误差是 +12% / -14% / -7%（S / P / E），`dot_1_l1` 是 +5% / -12% / -12%，`sum_2_l1` 是 +7% / -13% / +10%，`sum_4_l1` 是 +22% / -0% / +0%。链上每一步要 2 个还是 3 个周期取决于它落在哪个单元（第 2 节），kernel 里夹着 load，与参数测试里的比例不同，一个数代表不了。
-2. **S 档的长行 SpMV**：`rows_of_64_l1` 的误差是 +30%。每次循环处理两个非零元、跳转减半之后，误差是 +9%，P 档 -1%，所以限制与跳转分支有关。单独测分支得到 114 条，这个 kernel 却表现得像只有约 70 条；换成条件跳转来测、去掉后变址都解释不了（对照实验 17、18）。
-3. **L2 里的 stencil**：`jacobi3d_l2` 的误差是 +15% / +24% / +4%，`jacobi2d_l2` 是 +3% / +25% / +1%。三维的慢在写的那一路上：改成总写同一处，就接近 L1 的速度（对照实验 16）；而专门测写行代价的循环里，S、P 档几乎没有代价。机理没有找到，与网格形状无关（对照实验 5）。P 档的二维 stencil 另有两个状态（第 9 节）。
-4. **L2 里的 SpMV**：`rows_of_64_l2` 的误差是 -5% / +12% / -12%。随机访问的代价取自 4 MB 的数组，而这里的 `x` 是 2 MB；模型又把读流和随机缺失的时间相加，实际上部分重叠：这两点能说明 S、E 档的偏低，P 档的方向相反，没有解释。
-5. **P 档内存里的 SpMV，每次循环处理 2 或 4 个非零元**：误差 -13% / -12%。它们比每次一个的快约一成，模型看不出差别：它只有一个"每次随机访问的代价"，不随循环里别的指令变。
-6. **SME 的矩阵乘，C 的每列各占一页**（`far`）：单精度的误差是 +17% / +24% / +0%，双精度几乎没有影响。32 列就是 32 个页，猜测是地址翻译，模型没有计入；但 32 个相邻的页远少于核自己的第一级 TLB（160 / 128 项），要成立得假设 SME 单元另有一个更小的 TLB，没有验证。
-7. **流式模式的 triad**：用 `stnt1d` 的，以及 E 档在 L1、L2 里的，实测值和模型依据的 copy 测试都在几个状态之间跳，误差没有意义。E 档在内存里的（-36%）实测很稳，跳的是依据的 copy。S、P 档在内存里用普通 store 的是 -14% / -14%，依据的 128 MB 的 copy 同样不稳；改用稳定的 512 MB 那一组，误差是 +2%（reviewer 算得），没有事后改模型。
+1. **`sum` and `dot` with few accumulators**: the error of `sum_1_l1` is +12% / -14% / -7% (S / P / E), of `dot_1_l1` +5% / -12% / -12%, of `sum_2_l1` +7% / -13% / +10%, of `sum_4_l1` +22% / -0% / +0%. Whether a link of the chain takes 2 or 3 cycles depends on the unit it lands on (section 2). In the kernels there are loads in between, the proportion is not that of the parameter tests, and one number cannot stand for both.
+2. **SpMV with long rows on S**: the error of `rows_of_64_l1` is +30%. With two nonzeros per pass, that is half the taken branches, it is +9%, and on P -1%, so that the limit has to do with taken branches. Measured alone, 114 of them can be in flight, but this kernel behaves as if there were only about 70. Neither conditional branches as fillers nor a loop without post-index loads explains it (control experiments 17 and 18).
+3. **Stencils in L2**: the error of `jacobi3d_l2` is +15% / +24% / +4%, of `jacobi2d_l2` +3% / +25% / +1%. The 3D stencil loses its time on the stream it writes: with all stores going to one fixed place it comes close to its speed in L1 (control experiment 16). Yet in the loops that measure the cost of a written line, S and P pay almost nothing. The mechanism was not found; it does not depend on the shape of the grid (control experiment 5). The 2D stencil on P also has two states (section 9).
+4. **SpMV in L2**: the error of `rows_of_64_l2` is -5% / +12% / -12%. The cost of a random access is taken from an array of 4 MB, but `x` has 2 MB here; and the model adds the time of the read streams to that of the random misses, although they overlap in part. These two points can explain why the predictions for S and E are too low; on P the error has the opposite sign and is not explained.
+5. **SpMV in memory on P with 2 or 4 nonzeros per pass**: the errors are -13% / -12%. These loops are about 10% faster than the one with a single nonzero per pass, and the model cannot see the difference: it has one "cost of a random access", whatever else is in the loop.
+6. **Matrix multiplication with SME where every column of C lies in its own page** (`far`): in single precision the error is +17% / +24% / +0%; double precision is hardly affected. 32 columns are 32 pages, so the guess is address translation, which the model does not include. But 32 adjacent pages are far fewer than the first-level TLB of the cores holds (160 / 128 entries), so this would require a smaller TLB in the SME unit; not verified.
+7. **Triad in streaming mode**: with `stnt1d`, and on E in L1 and L2, both the measured values and the copy tests that the model relies on jump between several states, so that the errors mean nothing. On E in memory (-36%) the measurement is steady and only the copy test jumps. With ordinary stores in memory the errors on S and P are -14% / -14%; the copy of 128 MB behind them is unsteady as well. With the steady copy of 512 MB the error would be +2% (computed by a reviewer); the model was not changed after the fact.
 
-预测得对、但理由不全对的地方：
+Where the prediction is right but the reason is not quite:
 
-- 模型取各种限制中最大的一个，但它不是严格的下界：207 个预测里约四分之一比实测慢 2% 以上，因为有些代价取自别的循环。
-- `gather_and_2`、`reload` 这几个参数测试是照 SpMV 和 stencil 的访存形状设计的，所以这两类 kernel 的吻合不是完全独立的检验。编译器版本没有拿来预测。
-- 模型认为 NEON 的矩阵乘受累加器个数的限制（`model/comparison.json` 的 `limited_by`），其实就是浮点单元做满了。
-- 对 SpMV，"搬运数据"这一项不是上限：编译器版在 L2 里比这一项算出的快 4%–33%。它描述的是"每个非零元 3 条 load"的循环，不是那一级缓存的能力。
-- 内存里的 SpMV 几乎全由"随机访问的代价"决定，而那个参数在 P 档带 `~`。
+- The model takes the largest of several limits, but this is not a strict lower bound on the time: about a quarter of the 207 predictions are more than 2% slower than the measurement, because some costs were taken from other loops.
+- The parameter tests `gather_and_2` and `reload` were designed after the memory accesses of SpMV and the stencils, so that the agreement for these two kinds of kernel is not a fully independent test. The compiled versions were not predicted.
+- The model holds the number of accumulators responsible for the speed of matrix multiplication with NEON (`limited_by` in `model/comparison.json`); in fact the floating-point units are simply busy.
+- For SpMV, "moving the data" is not an upper limit: in L2 the compiled versions are 4%–33% faster than this term allows. It describes loops with 3 loads per nonzero, not what the cache level can do.
+- SpMV in memory is determined almost entirely by the "cost of a random access", and on P that parameter has a `~`.
 
-### GFLOPS，与编译器版本对照
+### GFLOPS, and what compilers reach
 
-编译器版本是同样的 kernel 写成普通 C：clang14 = Apple clang 14.0.3 `-O3 -ffast-math -mcpu=apple-m1`，clang23 = LLVM 23.1.8 `-O3 -ffast-math -mcpu=apple-m5`，都加了 `-falign-functions=64`（不对齐时速度会随函数的地址变）。每个元素、点或非零元的 flop：`sum` 1，`dot`、`axpy`、`triad`、SpMV 2，二维 stencil 4，三维 8。
+The compiled versions are the same kernels in plain C: clang14 = Apple clang 14.0.3 `-O3 -ffast-math -mcpu=apple-m1`, clang23 = LLVM 23.1.8 `-O3 -ffast-math -mcpu=apple-m5`, both with `-falign-functions=64` (without it, the speed depends on the address of the function). Flop per element, point or nonzero: `sum` 1; `dot`, `axpy`, `triad` and SpMV 2; 2D stencil 4; 3D stencil 8.
 
-| GFLOPS | S 汇编 | clang14 | clang23 | P 汇编 | clang14 | clang23 | E 汇编 | clang14 | clang23 |
+| GFLOPS | S assembly | clang14 | clang23 | P assembly | clang14 | clang23 | E assembly | clang14 | clang23 |
 |---|---|---|---|---|---|---|---|---|---|
 | sum_l1 | 27.1 | 12.9~ | 12.9~ | 18 | 14.1 | 14.1 | 11.8 | 9.55 | 9.55 |
 | sum_l2 | 17 | 12.6 | 12.5 | 14.4~ | 14.1 | 14.1 | 5.69 | 5.69 | 5.69 |
@@ -761,33 +761,33 @@
 | spmv_rows_of_64_mem | 1.05 | — | — | 0.736~ | — | — | 0.352 | — | — |
 | gemm_8x6_l1 | 72 | 43~ | 42.3~ | 51.9 | 32.4 | 35.7~ | 34.6 | 14.1 | 14.9 |
 | gemm_8x6_l2 | 72 | 37.6~ | 38.6~ | 51.8 | 30.9 | 32.5 | 34.3 | 13.7 | 14.3 |
-| gemm，SME，double_16x16_l1 | 522 |  |  | 514 |  |  | 87.5 |  |  |
-| gemm，SME，double_16x16_l2 | 522 |  |  | 514 |  |  | 87.6 |  |  |
-| gemm，SME，double_16x16_far_l2 | 522 |  |  | 514 |  |  | 85.3 |  |  |
-| gemm，SME，double_16x16_deep_l2 | 559 |  |  | 551 |  |  | 92.4 |  |  |
-| gemm，SME，float_32x32_l1 | 1,883 |  |  | 1,856 |  |  | 321 |  |  |
-| gemm，SME，float_32x32_l2 | 1,870 |  |  | 1,843 |  |  | 321 |  |  |
-| gemm，SME，float_32x32_far_l2 | 1,570 |  |  | 1,455 |  |  | 314 |  |  |
-| gemm，SME，float_32x32_deep_l2 | 2,169 |  |  | 2,138 |  |  | 361 |  |  |
-| dot_l1，SME | 136 |  |  | 134 |  |  | 46.9~ |  |  |
-| dot_l2，SME | 136 |  |  | 135 |  |  | 46.9 |  |  |
-| dot_mem，SME | 18.3 |  |  | 17.9~ |  |  | 9.44 |  |  |
-| triad_l1，SME | 61.5 |  |  | 60.7 |  |  | 18.8~ |  |  |
-| triad_l2，SME | 60.7 |  |  | 59.4 |  |  | 20.9~ |  |  |
-| triad_nt_l2，SME | 44.3~ |  |  | 37.2~ |  |  | 8.54~ |  |  |
-| triad_mem，SME | 8.5~ |  |  | 8.4 |  |  | 5.18 |  |  |
-| triad_nt_mem，SME | 6.7~ |  |  | 9.39~ |  |  | 3.11~ |  |  |
+| gemm, SME, double_16x16_l1 | 522 |  |  | 514 |  |  | 87.5 |  |  |
+| gemm, SME, double_16x16_l2 | 522 |  |  | 514 |  |  | 87.6 |  |  |
+| gemm, SME, double_16x16_far_l2 | 522 |  |  | 514 |  |  | 85.3 |  |  |
+| gemm, SME, double_16x16_deep_l2 | 559 |  |  | 551 |  |  | 92.4 |  |  |
+| gemm, SME, float_32x32_l1 | 1,883 |  |  | 1,856 |  |  | 321 |  |  |
+| gemm, SME, float_32x32_l2 | 1,870 |  |  | 1,843 |  |  | 321 |  |  |
+| gemm, SME, float_32x32_far_l2 | 1,570 |  |  | 1,455 |  |  | 314 |  |  |
+| gemm, SME, float_32x32_deep_l2 | 2,169 |  |  | 2,138 |  |  | 361 |  |  |
+| dot_l1, SME | 136 |  |  | 134 |  |  | 46.9~ |  |  |
+| dot_l2, SME | 136 |  |  | 135 |  |  | 46.9 |  |  |
+| dot_mem, SME | 18.3 |  |  | 17.9~ |  |  | 9.44 |  |  |
+| triad_l1, SME | 61.5 |  |  | 60.7 |  |  | 18.8~ |  |  |
+| triad_l2, SME | 60.7 |  |  | 59.4 |  |  | 20.9~ |  |  |
+| triad_nt_l2, SME | 44.3~ |  |  | 37.2~ |  |  | 8.54~ |  |  |
+| triad_mem, SME | 8.5~ |  |  | 8.4 |  |  | 5.18 |  |  |
+| triad_nt_mem, SME | 6.7~ |  |  | 9.39~ |  |  | 3.11~ |  |  |
 
-- 编译器对 `sum`、`dot` 只用 4 个累加器（看过两个版本的汇编），速度与手写的 4 个累加器版本相同；S 档差得最多，P、E 档只有 `sum` 受影响。
-- GEMM 微内核写成 C 时，编译器没有把 48 个累加值留在寄存器里，只有手写版的四到七成。
-- SpMV 反过来，数据在 L1 时编译器版更快：它一次做两个非零元，用两个部分和，下标和值各用一条成对的 load（`ldpsw`、`ldp`），每个非零元只要 2 条 load，手写版要 3 条。手写版的目的是指令序列已知，不是最快。
-- `jacobi3d` 的编译器版慢一到两成，没有逐条分析。
+- The compilers use only 4 accumulators for `sum` and `dot` (checked in the assembly of both), and their speed is that of the hand-written version with 4; S loses the most, on P and E only `sum` is affected.
+- When the GEMM micro-kernel is written in C, the compilers do not keep the 48 accumulated values in registers and reach only 40% to 70% of the hand-written version.
+- For SpMV it is the other way round, the compiled version is faster while the data are in L1: it processes two nonzeros at a time with two partial sums and one pair load each for indices and values (`ldpsw`, `ldp`), which makes 2 loads per nonzero instead of 3. The hand-written version is there because its instruction sequence is known, not because it is the fastest.
+- The compiled `jacobi3d` is 10% to 20% slower; this was not analyzed instruction by instruction.
 
-### 能耗
+### Energy
 
-核心自己的能量（线程计数器），不含内存；SME 单元做外积的能量计入了（对照实验 13），共享的 L2 是否计入不知道。E 档在 `fill` 模式下测，时钟也低得多，所以与 S 档的差距不全是结构造成的。"—"表示不给数字：各次启动的速度不一致，或者读到能量的启动不到 3 次；`~` 表示各次相差 10% 以上。
+Energy of the core itself (thread counters), without memory. The energy of the SME unit for outer products is included (control experiment 13); whether the shared L2 is included is not known. E was measured in `fill` mode, and at a much lower clock, so that its distance from S is not due to the design alone. "—" means that no number is given: the invocations ran at different speeds, or fewer than 3 of them delivered an energy; `~` means that they differ by more than 10%.
 
-| kernel | 每个 | S pJ | P | E | S W | P | E |
+| Kernel | Per | S pJ | P | E | S W | P | E |
 |---|---|---|---|---|---|---|---|
 | `gemm.neon_8x4_l1` | flop | 118 | 84.7 | 21 | 7.98 | 4.5 | 0.704 |
 | `gemm.neon_8x5_l1` | flop | 111 | 81.3 | — | 8.1 | 4.32 | — |
@@ -822,84 +822,84 @@
 | `vector.sum_8_l1` | element | 304 | 233 | 55.4 | 7.95 | 4.2 | 0.64 |
 | `vector.triad_l1` | element | 729 | 595 | 160 | 8.57 | 5.31 | 0.605 |
 
-## 8. 与公开资料的对照
+## 8. Comparison with published data
 
-与 M6 的公开数据（链接见 `docs/references/README.md` 第三节，2026-12-29 回原文核对）：
+Against published data on the M6 (links in section 3 of `docs/references/README.md`, checked against the originals on 2026-12-29):
 
-| 项目 | 公开资料 | 本项目 |
+| Item | Published | This project |
 |---|---|---|
-| L2 | Macworld：共享 20 MB；每个 Super 核另有 1.5 MB 私有 | S 档随机 load 在 1 MB 时 12.5 周期，2 MB 时 25.3 周期；两个 S 线程各走 1 MB，速度互不影响，所以是每核一份。共享的那级到约 20 MB |
-| 系统级缓存 | Macworld：16 MB | 延迟曲线上看得到：E 档越过自己的 8 MB 之后先是约 25.8 ns，32 MB 时才到 85.6 ns；S 档 32 MB 时 23.3 ns，内存是 85.8 ns。大小没有单独测 |
-| 内存带宽上限 | Macworld：16 GB 机型 153 GB/s（9,600 MT/s，128 位） | 读约 150 GB/s（8 到 12 个线程 148–153） |
-| STREAM triad | QuantEcon：约 135 GB/s，1 到 12 个线程都一样（数组 2 GiB，内存配置未注明） | 一个 S 核 131 GB/s（每个元素 24 字节），多线程不再增加 |
-| SME 单精度峰值 | Bergach（32 GB 机型）：一个线程 2.29 TFLOPS，`fmopa` 延迟 0.91 ns | 每周期 1 条、每条 512 flop、4.47 GHz，即 2.29 TFLOPS；延迟 4 周期，即 0.895 ns |
-| SME 单元的个数 | Bergach：S、P 核上 1 到 6 个线程总量不变，推断六个核共用一个；E 核另有一个慢得多的 | 相同（第 6 节） |
-| SME 读 L2 | Bergach：读入向量寄存器 286 GB/s，读入 ZA 466 GB/s | 一条指令读 4 个向量时 1,132 GB/s，真正用掉数据的 dot 也达到 1,092 GB/s。差别的原因没有查，可能是一次读几个向量 |
+| L2 | Macworld: 20 MB shared; another 1.5 MB private to each Super core | a random load on S takes 12.5 cycles at 1 MB and 25.3 at 2 MB; two S threads on 1 MB each do not slow each other down, so every core has its own. The shared level reaches to about 20 MB |
+| System-level cache | Macworld: 16 MB | visible in the latency curve: beyond its own 8 MB, E is first at about 25.8 ns and only at 32 MB at 85.6 ns; S takes 23.3 ns at 32 MB, against 85.8 ns in memory. The size was not measured separately |
+| Limit of the memory bandwidth | Macworld: 153 GB/s for the 16 GB model (9,600 MT/s, 128 bits) | about 150 GB/s reading (148–153 with 8 to 12 threads) |
+| STREAM triad | QuantEcon: about 135 GB/s, the same for 1 to 12 threads (arrays of 2 GiB, memory configuration not stated) | one S core 131 GB/s (24 bytes per element), no more with several threads |
+| Single-precision peak of SME | Bergach (32 GB model): 2.29 TFLOPS with one thread, `fmopa` latency 0.91 ns | 1 per cycle, 512 flop each, at 4.47 GHz, that is 2.29 TFLOPS; latency 4 cycles, that is 0.895 ns |
+| Number of SME units | Bergach: 1 to 6 threads on S and P cores give the same total, inferred that the six cores share one unit; E cores have another, much slower one | the same (section 6) |
+| SME reading L2 | Bergach: 286 GB/s into vector registers, 466 GB/s into ZA | 1,132 GB/s with 4 vectors per instruction, and a dot product that really uses the data also reaches 1,092 GB/s. The reason for the difference was not looked into; it may be the number of vectors per instruction |
 
-与上两代的公开测量（jiegec 的 M4，测法相近）对照，用来检查测法是否合理，也看出变化：
+Against published measurements of the chip two generations earlier (jiegec on the M4, similar methods), to check the methods and to see what has changed:
 
-| 参数 | M4 P 核 | M6 S 档 | M4 E 核 | M6 E 档 |
+| Parameter | M4 P core | M6 S tier | M4 E core | M6 E tier |
 |---|---|---|---|---|
-| 每周期指令数 | 10 | 10 | 5 | 6 |
+| Instructions per cycle | 10 | 10 | 5 | 6 |
 | L1D | 128 KB | 128 KB | 64 KB | 96 KB |
-| 每周期 128 位 load / store | 3 / 2 | 3 / 2 | 2 / 1 | 2 / 1 |
-| load-to-use（地址 / 其它） | 3 / 4 | 3 / 4 | 3 / 4 | 3 / 4 |
-| 整数单元 | 8 | 至少 8（推断） | 4 | 4 |
-| 浮点单元 | 4 | 4 | 3 | 3 |
-| 在途的整数结果 | 约 360 | 404 | 未定 | 182 |
-| 在途的比较结果 | 约 175 | 174 | 未定 | 70 |
-| 第一级数据 TLB | 160 项 | 160 页 | 192 项 | 192 页 |
-| 第二级 TLB | 3072 项 | 3072 页 | 1024（测）/ 2048（官方） | 2048 页 |
+| 128-bit loads / stores per cycle | 3 / 2 | 3 / 2 | 2 / 1 | 2 / 1 |
+| Load-to-use (address / other) | 3 / 4 | 3 / 4 | 3 / 4 | 3 / 4 |
+| Integer units | 8 | at least 8 (inferred) | 4 | 4 |
+| Floating-point units | 4 | 4 | 3 | 3 |
+| Integer results in flight | about 360 | 404 | undetermined | 182 |
+| Results of compares in flight | about 175 | 174 | undetermined | 70 |
+| First-level data TLB | 160 entries | 160 pages | 192 entries | 192 pages |
+| Second-level TLB | 3072 entries | 3072 pages | 1024 (measured) / 2048 (official) | 2048 pages |
 
-## 9. 未解问题
+## 9. Open questions
 
-### 试验阶段问题的答案
+### Answers to the questions of the pilot phase
 
-`docs/notes/2026-12-29-pilot.md` 列的六条：
+The six questions of `docs/notes/2026-12-29-pilot.md`:
 
-1. *浮点链延迟不是整数*：见第 2 节。推断是加法的结果给别的运算要 3 个周期，给同一单元里的下一条加法只要 2 个；链上两种情况都有，平均就不是整数。
-2. *K 小的点积比链延迟算出来的快*：推断是同一个原因，点积里夹着 load，改变了 FMA 落在哪个单元。
-3. *S 档的整数单元数*：至少 8 个。当时 `add` 偏慢，是因为所有加法都读同样两个寄存器。
-4. *`fmla` 在 K = 22 时变慢*：大半是操作数的问题，所有 `fmla` 用了同样两个乘数。换成 4 对乘数后，S 档 K = 24、P 档 K ≥ 20 仍慢 2%–4%（对照测试 `fmla_v_one_pair_ch_K`），余下的原因不清楚。
-5. *E 档的 store*：128 位的每周期 1 条，64 位的 1.88 条，`stp q` 也是每周期 1 条，即一次写 32 字节。
-6. *乱序窗口、预取、写分配、TLB、SME2*：都已测，见上文。
+1. *Latencies of floating-point chains that are not whole numbers*: see section 2. Inferred: the result of an add reaches other operations after 3 cycles and the next add on the same unit after only 2; a chain contains both cases, and the average is not a whole number.
+2. *Dot products with small K faster than the latency of the chain allows*: inferred to have the same cause; the loads in between change the units on which the FMAs land.
+3. *Number of integer units on S*: at least 8. `add` looked slow then because all adds read the same two registers.
+4. *`fmla` slower at K = 22*: mostly a matter of the operands, since all `fmla` used the same two factors. With 4 pairs of factors, S at K = 24 and P at K ≥ 20 are still 2%–4% slower (control test `fmla_v_one_pair_ch_K`); the rest is not explained.
+5. *Stores on E*: 1 per cycle for 128 bits, 1.88 for 64 bits, and also 1 `stp q` per cycle, which writes 32 bytes at a time.
+6. *Out-of-order window, prefetching, write allocation, TLB, SME2*: all measured, see above.
 
-### 仍未解决
+### Still open
 
-1. **只写不读的循环为什么在 0.1–0.2 秒之后慢一半。** 推断是核不再省掉"先把整行读进来"，但加上 E 核之后的速度与这个解释对不上（第 4 节）；什么触发了切换、为什么偶尔又跳回来，也不清楚（对照实验 1）。
-2. **流式模式下有读有写的循环有几个状态。** 用 `stnt1d` 的 copy、triad 在不同的启动里能差一倍；E 档 L2 里的 triad 是每周期 1.46 或 3.56 个元素；内存里的 dot 单线程这次一直是快的状态，但 P 档 2 个线程、E 档 3 个线程时，5 次启动里 2 次慢一半，2 次来回跳，只有 1 次一直快。与两个数组的距离无关（对照实验 2）。
-3. **P 档从 L2 读数据的快慢有两个来源。** 一个已经清楚：4 个核本来就有差别，读的带宽差一成，每次启动都一样（第 4 节）。另一个没有：`dot` 每周期 1.27、1.43 或 1.65 个元素，同一个核上三种都出现过，启动之内很稳；`jacobi2d` 在启动之内就来回变。怀疑与两个数组的相对位置或物理页有关，没有验证；后台有别的计算线程时也会换一档（对照实验 22）。模型用的 L2 读带宽取自不受影响的排布，所以偏乐观。P 档同时读四条流、两两相隔 64 页的整数倍减 1 页时，有时只剩几分之一的带宽，可能是同一件事（代码 review 时的探查）。
-4. **S 档的长行 SpMV 为什么比模型慢三成。** 把跳转减半就快 37%，所以与跳转分支有关；但单独测，同时在途的跳转有 114 条，模型按这个数只慢到每周期 0.87 个非零元，实测是 0.67。条件跳转、后变址都排除了（对照实验 17、18）。
-5. **L2 里的三维 stencil 为什么慢在写流上**（第 7 节第 3 条）。
-6. **S、P 档的预取认哪些步长。** 2 的幂（8 到 256 个缓存行）很快，3 和 6 也不慢，12、24、48 差得多，看不出规律（对照实验 20）。
-7. **S 档的时钟有 4.58 和 4.79 GHz 两种**（用 SME 时是 4.47）。轻负载的测试几乎都在 4.79，密集的浮点或 SME 之后多在 4.58，确切的规律没有弄清。以周期计的核内结果不受影响；单核的内存带宽在两种时钟下差 5%–10%，读是时钟高时快，复制却是时钟高时慢。
-8. **E 档的内存延迟有时不是 91 ns。** 第一轮见过 105 和 135 ns，后台有计算负载时见过 167 ns，每次启动之内都很稳。推断是内存或片上网络的时钟随需求调整。这一轮的 5 次启动都是 91 ns。
-9. **S 档的参考链慢 0.05%。** 一条加法链多数时候每步 1.0005–1.0006 个周期，有时 1.0001；P、E 档是 1.0000。只有第二个操作数是寄存器时才这样，立即数的加法是 1.0000。
-10. **几处小的对不上。** 一种混合（P 的 `mixed2`、E 的 `mixed1` 和 `mixed2`）撞到的不是任何已知的上限；S、P 档 load 之后接 `add` 再作地址是 5.48 个周期而不是 5；P、E 档 `add` 与 `fmov x, d` 混合每周期只有 3 条；E 档的 triad 数据在 L2 里比在内存里还慢（0.67 对 0.74）；S、P 档每个缓存行只取一个数，比把它整个读完还慢；20 MB 的环 S 档放得下 L2、P 档放不下。
-11. 缓存缺失、误预测的次数都是从时间推断的。用 PMU 计数可以直接核对，但需要 root（`docs/plan.md` 待决事项 2）。
+1. **Why loops that only write lose half their speed after 0.1–0.2 seconds.** The inference is that the core stops skipping the read of the line, but the rates with E cores added do not fit (section 4). What triggers the change, and why the fast state sometimes returns, is not known either (control experiment 1).
+2. **Loops that read and write in streaming mode have several states.** Copy and triad with `stnt1d` differ by up to a factor of two between invocations; the triad in L2 on E runs at 1.46 or 3.56 elements per cycle; the dot product in memory was always in its fast state with one thread this time, but with 2 threads on P and with 3 on E, 2 of 5 invocations ran at half the speed, 2 went back and forth, and only 1 was fast throughout. The distance between the two arrays does not matter (control experiment 2).
+3. **The speed at which P reads from L2 varies for two reasons.** One is clear: the 4 cores are not the same, their read bandwidth differs by 10%, in every invocation (section 4). The other is not: `dot` runs at 1.27, 1.43 or 1.65 elements per cycle, all three occur on the same core, and within an invocation the value is steady; `jacobi2d` changes back and forth within an invocation. The suspicion is the relative position of the two arrays or the physical pages, not verified; other computing threads in the background can change the state, too (control experiment 22). The L2 read bandwidth used by the model comes from a layout that is not affected, so that it is optimistic. When P reads four streams that are a multiple of 64 pages minus 1 page apart, sometimes only a fraction of the bandwidth is left, which may be the same thing (a probe during the code review).
+4. **Why SpMV with long rows on S is about 30% slower than the model.** Halving the taken branches makes it 37% faster, so it has to do with them; but measured alone, 114 taken branches can be in flight, and with this number the model only comes down to 0.87 nonzeros per cycle, against 0.67 measured. Conditional branches and post-index loads are ruled out (control experiments 17 and 18).
+5. **Why the 3D stencil in L2 loses its time on the written stream** (section 7, item 3).
+6. **Which strides the prefetchers of S and P recognize.** Powers of two (8 to 256 cache lines) are fast, 3 and 6 are not slow either, 12, 24 and 48 are much worse; no rule is apparent (control experiment 20).
+7. **The clock of S is either 4.58 or 4.79 GHz** (4.47 with SME). Light tests nearly always run at 4.79, after dense floating-point work or SME it is mostly 4.58; the exact rule was not found. Results in cycles from within the core are not affected. The memory bandwidth of one core differs by 5%–10% between the two clocks, and while reading is faster at the higher clock, copying is slower.
+8. **The memory latency of E is not always 91 ns.** The first round saw 105 and 135 ns, and with a computing load in the background 167 ns occurred, each steady within an invocation. Inferred: the clock of the memory or of the on-chip network follows the demand. All 5 invocations of this round gave 91 ns.
+9. **The reference chain is 0.05% slow on S.** A link of a chain of adds mostly takes 1.0005–1.0006 cycles, sometimes 1.0001; on P and E it takes 1.0000. This happens only when the second operand is a register; adds with an immediate take 1.0000.
+10. **A few small things do not fit.** One mixture (`mixed2` on P, `mixed1` and `mixed2` on E) runs into a limit that is none of the known ones; on S and P a load followed by an `add` that forms the next address takes 5.48 cycles and not 5; on P and E a mixture of `add` and `fmov x, d` reaches only 3 per cycle; on E the triad is slower with data in L2 than in memory (0.67 against 0.74); on S and P taking one number from every cache line is slower than reading all of it; a ring of 20 MB fits into L2 on S but not on P.
+11. The numbers of cache misses and mispredictions are all inferred from times. PMU counts could check them directly, but macOS 27 refuses them even to root (control experiment 23).
 
-## 10. 运行清单
+## 10. List of runs
 
-都在提交 `ef2064a` 的干净工作区上运行，接电源，低电量模式关闭，每档 5 次启动（第 2 次起打乱测试的次序），用线程计数器数周期（`counters` 后端），计时前先预热。每个目录里的 `env.json` 有完整的环境和选项。
+All were run on a clean working tree at commit `ef2064a`, on AC power, with low-power mode off, with 5 invocations per tier (from the 2nd on, the tests run in another order), counting cycles with the thread counters (`counters` backend), and with a warm-up before timing. The `env.json` in every directory has the full environment and all options.
 
-| 运行目录（`results/` 下） | 内容 | `core/run.py` 的选项 |
+| Run directory (in `results/`) | Content | Options of `core/run.py` |
 |---|---|---|
-| `20261229-101558_mac18-1_incore` | 核内参数，乱序资源和 SME 以外 | `--filter 'incore.[!sw]*'` |
-| `20261229-101936_mac18-1_sme` | SME 单元 | `--filter 'incore.sme.*' --e-mode fill` |
-| `20261229-110752_mac18-1_window` | 乱序资源 | `--filter 'incore.window.*' --samples 15 --max-spread 0.05` |
-| `20261229-091556_mac18-1_memory` | 内存层级 | `--filter 'memory.*' --samples 15 --max-spread 0.05 --e-mode fill` |
-| `20261229-100122_mac18-1_kernels-l1` | kernel，数据在 L1 | `--filter 'kernels.*_l1*' --e-mode fill` |
-| `20261229-100319_mac18-1_kernels-far` | kernel，数据在 L2 和内存 | `--filter 'kernels.*_[lm][2e]*' --max-spread 0.05 --e-mode fill` |
-| `20261229-102101_mac18-1_energy` | 能耗 | `--filter 'kernels.[vsg]*_l1' --energy --e-mode fill` |
-| `20261229-102445_mac18-1_team-private-l2` | 两个 S 线程各走一个 1 MiB 的环 | `--tiers S --threads 1,2 --samples 15 --filter 'memory.latency.random_1m'` |
-| `…102510…team-gemm`、`…102544…-all`、`…102618…-e` | 多线程：矩阵乘 | `--filter 'kernels.*gemm.*[62]_l1'` |
-| `…102702…team-fmopa`、`…102730…-all`、`…102800…-e` | 多线程：双精度外积 | `--filter 'incore.sme.fmopa_d_ch_8'` |
-| `…102830…team-dot-l2`、`…102906…-all`、`…103002…-e` | 多线程：L2 里的 dot | `--filter 'kernels.*vector.dot*_l2'` |
-| `…103034…team-stream`、`…103246…-all`、`…104026…-e` | 多线程：读、写、更新、复制 | `--window-ms 15 --filter 'memory.stream.[lsuc]*[dey]_128m'` |
-| `…104422…team-kernels`、`…104942…-all`、`…110058…-e` | 多线程：内存里的 kernel | `--window-ms 15 --filter 'kernels.*[dmt]_mem'` |
+| `20261229-101558_mac18-1_incore` | in-core parameters except the out-of-order resources and SME | `--filter 'incore.[!sw]*'` |
+| `20261229-101936_mac18-1_sme` | SME unit | `--filter 'incore.sme.*' --e-mode fill` |
+| `20261229-110752_mac18-1_window` | out-of-order resources | `--filter 'incore.window.*' --samples 15 --max-spread 0.05` |
+| `20261229-091556_mac18-1_memory` | memory hierarchy | `--filter 'memory.*' --samples 15 --max-spread 0.05 --e-mode fill` |
+| `20261229-100122_mac18-1_kernels-l1` | kernels, data in L1 | `--filter 'kernels.*_l1*' --e-mode fill` |
+| `20261229-100319_mac18-1_kernels-far` | kernels, data in L2 and in memory | `--filter 'kernels.*_[lm][2e]*' --max-spread 0.05 --e-mode fill` |
+| `20261229-102101_mac18-1_energy` | energy | `--filter 'kernels.[vsg]*_l1' --energy --e-mode fill` |
+| `20261229-102445_mac18-1_team-private-l2` | two S threads, each on a ring of 1 MiB | `--tiers S --threads 1,2 --samples 15 --filter 'memory.latency.random_1m'` |
+| `…102510…team-gemm`, `…102544…-all`, `…102618…-e` | threads: matrix multiplication | `--filter 'kernels.*gemm.*[62]_l1'` |
+| `…102702…team-fmopa`, `…102730…-all`, `…102800…-e` | threads: double-precision outer products | `--filter 'incore.sme.fmopa_d_ch_8'` |
+| `…102830…team-dot-l2`, `…102906…-all`, `…103002…-e` | threads: dot products in L2 | `--filter 'kernels.*vector.dot*_l2'` |
+| `…103034…team-stream`, `…103246…-all`, `…104026…-e` | threads: read, write, update, copy | `--window-ms 15 --filter 'memory.stream.[lsuc]*[dey]_128m'` |
+| `…104422…team-kernels`, `…104942…-all`, `…110058…-e` | threads: kernels in memory | `--window-ms 15 --filter 'kernels.*[dmt]_mem'` |
 
-多线程的三个目录：不带后缀的是 `--tiers SP --threads 1,2,3,4 --samples 15`，`-all` 是 `--tiers A --threads 1,2,3,4,6,8,10,12 --samples 15`，`-e` 是 `--tiers E --e-mode fill --samples 15`，线程数到 6；访问内存或 L2 的只到 3，访问内存的窗口是 6 ms。
+The three directories of every thread test: without a suffix it is `--tiers SP --threads 1,2,3,4 --samples 15`, `-all` is `--tiers A --threads 1,2,3,4,6,8,10,12 --samples 15`, `-e` is `--tiers E --e-mode fill --samples 15` with up to 6 threads; with accesses to memory or L2 only up to 3, and with a window of 6 ms for memory.
 
-正式运行前框架会自测，不通过就不运行。这一轮有 1 次启动被拒绝，没有产生结果，重试后通过：S 档的 `nop` 用参考链计时比用计数器慢 3%，是频率在途中变化造成的（推断），不影响用计数器测的结果。
+Before a formal run the framework checks itself and refuses to run if the check fails. In this round 1 start was refused, without producing results, and passed when repeated: on S, `nop` took 3% longer by the reference chain than by the counters, because the clock changed in between (inferred), which does not affect results that use the counters.
 
-第一轮正式运行（提交 `d314938`）已被这一轮取代，数据没有放进仓库：结论 review 发现它有几处测的不是想测的东西，见 `docs/review-log.md` 第 4 次。
+The first round of formal runs (commit `d314938`) has been replaced by this one, and its data are not in the repository: the conclusion review found that some of its tests did not measure what they were meant to, see the 4th review in `docs/review-log.md`.

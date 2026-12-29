@@ -1,115 +1,115 @@
 # Apple M6 HPC microbenchmark
 
-## 这个项目做什么
+## What this project does
 
-在 Apple M6 的三档 CPU 核心上，回答两个连在一起的问题：
+It answers two connected questions about the three tiers of CPU cores in the Apple M6:
 
-1. **HPC kernel 能跑多快**：reduction、axpy/triad、stencil、SpMV、小矩阵 GEMM 这类 kernel，在每一档核心上的单线程性能，以及多线程下的扩展情况。
-2. **为什么是这个速度**：测出决定这些 kernel 性能的硬件参数——管线宽度、各类执行单元的个数、指令延迟、乱序窗口、每周期 load/store 数、各级缓存的延迟与带宽、预取与写分配行为——并用这些参数**预测** kernel 性能，再与实测对比。
+1. **How fast do HPC kernels run?** Reductions, axpy/triad, stencils, SpMV and small matrix multiplications (GEMM): their speed on one thread on every tier, and how they scale with the number of threads.
+2. **Why are they this fast?** The project measures the hardware parameters that decide the speed of these kernels: pipeline width, number of execution units of every kind, instruction latencies, out-of-order window, loads and stores per cycle, latency and bandwidth of the caches, prefetching and write allocation. It then **predicts** the speed of the kernels from these parameters and compares it with the measurement.
 
-预测与实测对得上，说明参数测对了、模型够用；对不上的地方就是下一步要查的问题。这是 RRZE（Erlangen）一系工作的做法（见 `docs/references/README.md` 第一节）；截至 2026-12-29 的调研，没有找到针对 M6 的同类公开工作。
+Where prediction and measurement agree, the parameters are right and the model is good enough; where they do not, there is something left to find out. This is the approach of the work done at RRZE (Erlangen), see section 1 of `docs/references/README.md`. A survey on 2026-12-29 found no comparable public work on the M6.
 
-最终产出是每一档核心的一份"机器模型"（参数表）、一组 kernel 的实测数据，以及预测与实测的对照。
+The outcome is a "machine model" (parameter table) for every tier, measurements of a set of kernels, and a comparison of prediction and measurement.
 
-## 范围
+## Scope
 
-做：
+Included:
 
-- `incore/` 核内参数、`memory/` 内存层级参数——只测能解释某个 HPC kernel 行为的参数，每个测试都要写明它解释什么。
-- `kernels/` HPC kernel 的实测。
-- `model/` 用前两类参数预测第三类的结果。
+- `incore/` in-core parameters, `memory/` parameters of the memory hierarchy: only those that explain how some HPC kernel behaves, and every test has to state what it explains.
+- `kernels/` measurements of HPC kernels.
+- `model/` predicts the third group from the first two.
 
-不做：
+Not included:
 
-- 纯逆向性质的测量（分支预测器/BTB 的内部结构、侧信道等），除非某个 kernel 的行为需要它来解释。
-- GPU、神经网络引擎。
-- 跨机型的横向评测。
+- Measurements that are pure reverse engineering (internals of the branch predictor or the BTB, side channels and the like), unless a kernel cannot be explained without them.
+- GPU and Neural Engine.
+- Comparisons of different machines.
 
-SME（流式模式和矩阵单元）在范围内。核心的能耗可以测（`--energy`，见 `docs/framework.md` 3.6 节）。
+SME (streaming mode and the matrix unit) is included. The energy of the cores can be measured (`--energy`, see section 3.6 of `docs/framework.md`).
 
-待定（需要 root，见 `docs/plan.md`）：PMU 事件计数。
+Not possible on this system: counting PMU events. macOS 27 refuses them even to root (see decision 2 in `docs/plan.md`).
 
-## 主要结果
+## Main results
 
-单线程，除注明外。完整的参数表、kernel 实测、模型对照和说明见 `docs/results.md`。
+One thread unless stated otherwise. The full parameter tables, the kernel measurements, the comparison with the model and all remarks are in `docs/results.md`.
 
 | | S | P | E |
 |---|---|---|---|
-| 每周期指令数；128 位浮点单元；128 位 load / store | 10；4；3 / 2 | 7；3；2 / 2 | 6；3；2 / 1 |
-| 重排缓冲（条目，推断） | 475 | 217 | 150 |
-| 内存延迟（256 MB 随机） | 85.8 ns | 91 ns | 91.1 ns |
-| 读内存（512 MB，NEON） | 98.5 GB/s | 94.1 GB/s | 41.5 GB/s |
-| 双精度矩阵乘，NEON | 72 GFLOPS | 51.9 GFLOPS | 34.6 GFLOPS |
-| 双精度矩阵乘，SME，深度 512 | 559 GFLOPS | 551 GFLOPS | 92.4 GFLOPS |
+| Instructions per cycle; 128-bit floating-point units; 128-bit loads / stores | 10; 4; 3 / 2 | 7; 3; 2 / 2 | 6; 3; 2 / 1 |
+| Reorder buffer (entries, inferred) | 475 | 217 | 150 |
+| Memory latency (256 MB in random order) | 85.8 ns | 91 ns | 91.1 ns |
+| Reading memory (512 MB, NEON) | 98.5 GB/s | 94.1 GB/s | 41.5 GB/s |
+| Double-precision matrix multiplication, NEON | 72 GFLOPS | 51.9 GFLOPS | 34.6 GFLOPS |
+| Double-precision matrix multiplication, SME, depth 512 | 559 GFLOPS | 551 GFLOPS | 92.4 GFLOPS |
 
-- S、P 的 6 个核共用一个 SME 单元，E 的 6 个核另有一个；SME 只要一个线程，多开没有用。12 个核一起用 NEON 做双精度矩阵乘是 553 GFLOPS，与两个 SME 单元合计的 591 相当。
-- 内存带宽两个核就用满了：一个 S 核读 99.8 GB/s，两个 146 GB/s，全部核心也只有约 150 GB/s。
-- 用测到的参数预测手写 kernel 的速度，误差在 10% 以内的：
+- The 6 cores of S and P share one SME unit, the 6 E cores have another; one thread is enough for SME, more do not help. 12 cores together reach 553 GFLOPS in double-precision matrix multiplication with NEON, about as much as the 591 of both SME units together.
+- Two cores use up the memory bandwidth: one S core reads 99.8 GB/s, two read 146 GB/s, and all cores together only about 150 GB/s.
+- Hand-written kernels whose speed is predicted from the measured parameters with an error of at most 10%:
 
-| 数据所在 | S | P | E |
+| Data in | S | P | E |
 |---|---|---|---|
 | L1 | 29 / 32 | 29 / 32 | 30 / 32 |
 | L2 | 20 / 23 | 15 / 23 | 18 / 23 |
-| 内存 | 12 / 14 | 11 / 14 | 12 / 14 |
-| 合计 | 61 / 69 | 55 / 69 | 60 / 69 |
+| memory | 12 / 14 | 11 / 14 | 12 / 14 |
+| all | 61 / 69 | 55 / 69 | 60 / 69 |
 
-- 给写 HPC 代码的人的 14 条建议见 `docs/results.md` 第 1.2 节；没有解决的问题见第 9 节。
+- 14 recommendations for people who write HPC code are in section 1.2 of `docs/results.md`; the open questions are in section 9.
 
-## 被测机器
+## Machine
 
 | | |
 |---|---|
-| 机型 | MacBook Pro 14 英寸（`Mac18,1`），Apple M6，16 GB 内存 |
-| 系统 | macOS 27.0（26A8425），页大小 16 KB |
-| 工具链 | Apple clang 14.0.3（仅 Command Line Tools）；系统自带 Python 3.9、GNU Make 3.81；Homebrew 的 LLVM 23.1.8（SME 测试和 kernel 的第二份编译） |
+| Model | MacBook Pro 14-inch (`Mac18,1`), Apple M6, 16 GB of memory |
+| System | macOS 27.0 (26A8425), 16 KB pages |
+| Toolchain | Apple clang 14.0.3 (Command Line Tools only); Python 3.9 and GNU Make 3.81 of the system; LLVM 23.1.8 from Homebrew (SME tests and the second compilation of the kernels) |
 
-| 档位 | 记号 | cpu 编号 | L1I / L1D | L2 | 实测最高频率 |
+| Tier | Symbol | cpu numbers | L1I / L1D | L2 | Highest clock measured |
 |---|---|---|---|---|---|
-| Super | S | 6–7 | 192 KB / 128 KB | 20 MB（与 P 档共享） | 4.788 GHz |
-| Performance | P | 8–11 | 128 KB / 64 KB | 20 MB（与 S 档共享） | 4.512 GHz |
+| Super | S | 6–7 | 192 KB / 128 KB | 20 MB (shared with P) | 4.788 GHz |
+| Performance | P | 8–11 | 128 KB / 64 KB | 20 MB (shared with S) | 4.512 GHz |
 | Efficiency | E | 0–5 | 160 KB / 96 KB | 8 MB | 2.940 GHz |
 
-缓存大小来自 `sysctl`，与测到的延迟曲线相符；每个 S 核在共享的 L2 之前还有约 1.5 MB 私有的一级。cpu 编号来自设备树，频率是本框架测得的（周期数除以在核时间）。macOS 不提供绑核，三档核心怎么选、怎么校验见 `docs/framework.md`。
+The cache sizes come from `sysctl` and agree with the measured latency curves; every S core has another private level of about 1.5 MB in front of the shared L2. The cpu numbers come from the device tree, the clocks were measured by this framework (cycles divided by time on the core). macOS offers no thread pinning; `docs/framework.md` explains how a tier is chosen and checked.
 
-## 目录
+## Directories
 
 ```
-core/       测量基础设施：选档位并校验、计时、采样统计、结果输出、运行器、汇编测试生成器
-check/      框架自测（make check）：答案事先已知的检查
-incore/     核内参数的测试
-memory/     内存层级参数的测试
-kernels/    HPC kernel
-model/      用 incore、memory 的参数预测 kernels 的结果，并与实测对比
-analysis/   读结果、出表和图
-results/    原始结果，每次运行一个目录，只追加不修改
-docs/       计划、框架说明、笔记、参考资料
+core/       infrastructure: choosing and checking the tier, timing, statistics, output, runner, generator for assembly tests
+check/      self-check of the framework (make check): cases whose answer is known beforehand
+incore/     tests of the in-core parameters
+memory/     tests of the memory hierarchy
+kernels/    HPC kernels
+model/      predicts kernels from the parameters of incore and memory and compares with the measurement
+analysis/   reads results, makes tables and figures
+results/    raw results, one directory per run, append-only
+docs/       plan, description of the framework, notes, references
 ```
 
-## 怎么用
+## Usage
 
 ```sh
-make                                  # 生成并编译，得到 build/m6bench
-make check                            # 框架自测
-build/m6bench --list                  # 列出所有测试的声明
-core/run.py                           # 在 S、P、E 三档上跑全部测试，结果存入 results/
+make                                  # generate and compile build/m6bench
+make check                            # self-check of the framework
+build/m6bench --list                  # list the declarations of all tests
+core/run.py                           # run all tests on S, P and E, results go to results/
 core/run.py --tiers S --filter 'incore.*' --tag trial
-analysis/summarize.py                 # 汇总最近一次运行
+analysis/summarize.py                 # summarize the latest run
 ```
 
-不需要 root。SME 的测试和 kernel 的第二个编译器版本需要 Homebrew 的 LLVM（`/opt/homebrew/opt/llvm`）；没有它，`make` 会跳过这些测试，其余照常。
+Root is not needed. The SME tests and the second compiled version of the kernels need LLVM from Homebrew (`/opt/homebrew/opt/llvm`); without it `make` leaves these tests out and builds the rest as usual.
 
-## 当前状态（2026-12-29）
+## Status (2026-12-29)
 
-计划的阶段 0–4 和能耗都已完成：框架、测试、kernel 和模型写好并经过独立 review，正式结果测完，结论也经过独立 review（见 `docs/review-log.md`）。还没有做的是 PMU 事件计数，它需要 root（`docs/plan.md` 待决事项 2）。
+Stages 0–4 of the plan and the energy measurements are finished: the framework, the tests, the kernels and the model are written and have passed independent review, the formal measurements are done, and the conclusions have been reviewed independently as well (see `docs/review-log.md`). PMU events, the last item of the plan, cannot be counted on this system (decision 2 in `docs/plan.md`).
 
-`results/` 里是第二轮正式运行的原始结果，清单在 `docs/results.md` 第 10 节。第一轮和搭框架时的检查已被取代，没有放进仓库。
+`results/` holds the raw results of the second round of formal runs, listed in section 10 of `docs/results.md`. The first round and the check made while building the framework have been replaced and are not in the repository.
 
-## 文档
+## Documents
 
-- `docs/plan.md`：分阶段计划、每阶段的完成标准、待你决定的事项。
-- `docs/results.md`：机器参数、kernel 实测、预测与实测的对照，以及对写 HPC 代码的含义。
-- `docs/framework.md`：框架怎么工作、怎么新增测试、结果文件的格式。
-- `docs/review-log.md`：每次 review 的意见和处理。
-- `docs/notes/`：带日期的实验笔记（现象、未解问题）。
-- `docs/references/README.md`：参考资料索引。
-- `CLAUDE.md`：在这个项目里工作要遵守的规则。
+- `docs/plan.md`: the stages, when each counts as finished, possible next steps, and decisions pending and made.
+- `docs/results.md`: machine parameters, kernel measurements, prediction against measurement, and what all this means for HPC code.
+- `docs/framework.md`: how the framework works, how to add tests, format of the result files.
+- `docs/review-log.md`: the findings of every review and how they were resolved.
+- `docs/notes/`: dated notes on experiments (observations, open questions).
+- `docs/references/README.md`: index of the references.
+- `CLAUDE.md`: rules for working in this project.

@@ -1,16 +1,16 @@
-# results：原始结果
+# results: raw results
 
-每次 `core/run.py` 在这里生成一个目录 `<本地日期-时间>_<机型>[_<标签>]/`，里面是 `results.jsonl` 和 `env.json`，格式见 `docs/framework.md` 第 6 节。
+Every run of `core/run.py` creates a directory `<local date-time>_<model>[_<tag>]/` here with `results.jsonl` and `env.json`; section 6 of `docs/framework.md` describes the format.
 
-- 只增不改：不手工编辑，不删除；重跑就产生新的目录。
-- 试跑和调试的结果不放这里，用 `core/run.py --results-dir <项目外的目录>`。
-- 文件里不含主机名、用户名、序列号和绝对路径。
+- Append-only: no editing by hand, no deleting; running again creates a new directory.
+- Results of trial runs and debugging do not go here; use `core/run.py --results-dir <directory outside the project>`.
+- The files contain no host name, user name, serial number or absolute path.
 
-## 提交编号对照
+## Commit ids
 
-每个目录的 `env.json` 记着当时代码的提交编号。推送到 GitHub 之前整理过一次历史，去掉了已被取代的数据（搭框架时的检查和第一轮正式运行），提交编号因此都变了；代码没有改动，新旧两个提交里各代码目录的内容完全相同。
+The `env.json` in every directory records the commit of the code that was measured. Before the first push to GitHub the history was tidied up once to leave out data that had been replaced (the check made while building the framework, and the first round of formal runs), which changed all commit ids. The code did not change: the code directories are identical in the old and the new commits.
 
-| `env.json` 和早期记录里的编号 | 本仓库里的编号 | 内容 |
+| Id in `env.json` and in early records | Id in this repository | Content |
 |---|---|---|
-| `0ca7fee` | `d314938` | 第一版代码，第一轮测量用的（数据不在仓库里） |
-| `085d266` | `ef2064a` | 第二轮测量用的代码，本目录里 `20261229-` 开头的结果都出自它 |
+| `0ca7fee` | `d314938` | first version of the code, used for the first round (its data are not in the repository) |
+| `085d266` | `ef2064a` | code of the second round; all results here that begin with `20261229-` were made with it |

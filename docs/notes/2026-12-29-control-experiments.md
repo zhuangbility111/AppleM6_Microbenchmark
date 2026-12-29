@@ -1,115 +1,115 @@
-# 2026-12-29 对照实验
+# 2026-12-29 Control experiments
 
-第一轮正式运行之后，三位结论 reviewer 提出了一批只有实验才能回答的问题；第二轮之后又有一批（第 17 节起）。这里记录为此做的实验：在项目的临时副本里加测试，用同一个 `m6bench` 跑，每档 2–5 次启动，每次 9–100 个样本。**这些不是正式结果**；其中重要的几项随后改成了项目里的测试，正式数字见 `docs/results.md`。
+After the first round of formal runs, three conclusion reviewers raised a number of questions that only experiments could answer; more came up after the second round (from section 17 on). This note records the experiments made for them: tests were added to a temporary copy of the project and run with the same `m6bench`, with 2–5 invocations per tier and 9–100 samples per invocation. **These are not formal results**; the important ones were later turned into tests of the project, and the formal numbers are in `docs/results.md`.
 
-三列数字的次序都是 S / P / E。E 档除注明外用 `fill` 模式（2.94 GHz）；第 17、19 节的窗口测试用 `background` 模式（1–2.3 GHz），台阶的位置不受频率影响，但缓存缺失那种测法的周期数会随频率变，所以那里 E 档的 miss 一列不稳。
+Numbers in groups of three are always in the order S / P / E. Unless noted otherwise, E ran in `fill` mode (2.94 GHz). The window tests in sections 17 and 19 used `background` mode (1–2.3 GHz). The clock does not affect the position of a step, but with the method that uses cache misses the number of cycles changes with it, so the miss column for E is unsteady there.
 
-## 1. 写内存有两个状态
+## 1. Writing to memory has two states
 
-一个核按顺序写 128 或 512 MiB，每个测试连续取 100 个样本（每个 1.5 ms 以上）。写的值分三种：全 0、全 1.0、每遍换一个值。
+One core writes 128 or 512 MiB in order, and every test takes 100 samples in a row (1.5 ms or more each). Three kinds of values were written: all 0, all 1.0, and a different value in every pass over the array.
 
-- 每次循环前进 64 或 128 字节：速率在两个值之间来回切换，切换发生在运行途中，每个状态持续几十个样本。快的约 28–31（S）、24–29（P）字节/周期，即 S 137–147 GB/s、P 110–130 GB/s；慢的 14.3–15.5，即 68–70 GB/s，两档相同。
-- 每次循环前进 192 或 256 字节：没有见过快的状态，S 约 10–12，P 约 8 或 12 字节/周期。
-- 与写的值无关。
+- With the loop advancing 64 or 128 bytes per pass, the rate switches back and forth between two values. The switch happens while the test is running, and each state lasts for dozens of samples. The fast state is about 28–31 (S) and 24–29 (P) bytes/cycle, which is 137–147 GB/s on S and 110–130 GB/s on P; the slow state is 14.3–15.5, which is 68–70 GB/s, the same on both tiers.
+- With the loop advancing 192 or 256 bytes per pass, the fast state was never seen; the rate is about 10–12 bytes/cycle on S and about 8 or 12 on P.
+- The value written does not matter.
 
-解释（推断）：慢的状态下每行先被读进来再写，内存上的流量加倍；快的状态下核认出整行都会被写，省掉读。什么决定切换，不清楚。
+Explanation (inferred): in the slow state the core reads each line before writing it, which doubles the traffic to memory; in the fast state it recognizes that the whole line will be written and skips the read. What triggers the switch is unclear.
 
-补充（同日，代码 review 的发现）：快的状态主要出现在一个测试开始后的头 0.1–0.2 秒，之后稳定在慢的状态，只偶尔跳回去；多线程也一样（两个 S 线程从 146 降到 68 GB/s）。`stnp` 相同，复制、原地更新、triad 没有这个现象。所以持续写内存的速度是慢的那个；框架为此把大数组也列入预热（最多 0.3 秒）。
+Addendum (same day, found in the code review): the fast state appears mainly in the first 0.1–0.2 seconds of a test. After that the rate settles in the slow state and only occasionally jumps back. Several threads behave the same way (two S threads drop from 146 to 68 GB/s). `stnp` is no different; copy, in-place update and triad do not show this. The sustained speed of writing to memory is therefore the slow one, and for this reason the framework now includes large arrays in the warm-up as well (0.3 seconds at most).
 
-## 2. 流式模式下的非时序写
+## 2. Non-temporal stores in streaming mode
 
-128 MiB，字节/周期：
+128 MiB, bytes/cycle:
 
-| 写法 | S | P | E |
+| Variant | S | P | E |
 |---|---|---|---|
-| `st1d`，每条 1、2 或 4 个向量，每次循环 64–512 字节 | 15.7–16.1 | 15.7–16.2 | 16.8–22.7 |
-| `stnt1d`，每条 2 或 4 个向量 | 35.2–35.6 | 35.5–36.0 | 28.4 |
-| 复制，`ld1d` + `st1d` | 19.9–20.2 | 19.9–20.2 | 19.6–20.3 |
-| 复制，`ld1d` + `stnt1d` | 30.5–30.7 | 30.6–31.2 | 19–23，不稳 |
+| `st1d` with 1, 2 or 4 vectors per instruction, 64–512 bytes per pass of the loop | 15.7–16.1 | 15.7–16.2 | 16.8–22.7 |
+| `stnt1d` with 2 or 4 vectors per instruction | 35.2–35.6 | 35.5–36.0 | 28.4 |
+| Copy, `ld1d` + `st1d` | 19.9–20.2 | 19.9–20.2 | 19.6–20.3 |
+| Copy, `ld1d` + `stnt1d` | 30.5–30.7 | 30.6–31.2 | 19–23, unsteady |
 
-推断：S、P 档普通的流式写先读该行，非时序写不读；E 档两者只差四分之一左右，普通的写应该没有先读。
+Inferred: on S and P, ordinary stores in streaming mode read the line first and non-temporal stores do not. On E the two differ by only about a quarter, so ordinary stores presumably do not read the line first there.
 
-两条读流相隔的页数（对 64 取余 0、1、8、16、32、40、48、63）对带宽没有影响：33 / 30–33 / 26 字节/周期。所以内存里流式 dot 的两个状态不是由两个数组的距离引起的，原因仍不清楚。
+The number of pages between two streams that are read (modulo 64: 0, 1, 8, 16, 32, 40, 48, 63) has no effect on the bandwidth: 33 / 30–33 / 26 bytes/cycle. So the two states of the streaming-mode dot in memory are not caused by the distance between its two arrays; the cause is still unclear.
 
-## 3. 用 SME 做矩阵乘
+## 3. Matrix multiplication with SME
 
-微内核 16×16（双精度）或 32×32（单精度），每周期的浮点运算数：
+Micro-kernel of 16×16 (double precision) or 32×32 (single precision), floating-point operations per cycle:
 
-| | 双精度 S / P / E | 单精度 S / P / E |
+| | Double precision S / P / E | Single precision S / P / E |
 |---|---|---|
-| 深度 64 | 84 / 84 / 27 | 308 / 308 / 95 |
-| 深度 128 | 101 / 101 / 29 | 384 / 384 / 109 |
-| 深度 256 | 113 / 113 / 31 | 439 / 439 / 118 |
-| 深度 512 | 120 / 120 / 31 | 473 / 473 / 123 |
-| 深度 128，64 个面板，C 的列距 8 KB | 101 / 101 / 29 | 341 / 341 / 106 |
-| 同上，列距 8 KB + 128 字节 | 117 / 117 / 30 | 418 / 418 / 109 |
+| Depth 64 | 84 / 84 / 27 | 308 / 308 / 95 |
+| Depth 128 | 101 / 101 / 29 | 384 / 384 / 109 |
+| Depth 256 | 113 / 113 / 31 | 439 / 439 / 118 |
+| Depth 512 | 120 / 120 / 31 | 473 / 473 / 123 |
+| Depth 128, 64 panels, columns of C 8 KB apart | 101 / 101 / 29 | 341 / 341 / 106 |
+| Same, columns 8 KB + 128 bytes apart | 117 / 117 / 30 | 418 / 418 / 109 |
 
-- 前四行每次都更新同一个 C 块：每块的周期数正好是 4 × 深度 + 134（双精度）或 + 170（单精度）。
-- 列距为 8 KB 时存取 C 的各列互相冲突，每块多约 87 个周期。错开一行之后，固定开销降到约 50（双精度）和 115（单精度）。
-- 前四行的固定开销也偏大，推断是刚写回的 C 块马上又被读，要等写完。真正的矩阵乘不会这样，第二轮的测试改为轮流更新几个块。
+- The first four rows update the same block of C every time. A block takes exactly 4 × depth + 134 cycles (double precision) or + 170 (single precision).
+- With the columns 8 KB apart, loads and stores of the different columns of C conflict with each other, which adds about 87 cycles per block. With the columns one cache line further apart, the fixed cost falls to about 50 (double precision) and 115 (single precision).
+- The fixed cost in the first four rows is also too high. The inferred reason is that a block of C that has just been written back is read again at once and has to wait for the writes to finish. A real matrix multiplication does not do this; in the second round the tests were changed to update several blocks in turn.
 
-## 4. S 档长行 SpMV
+## 4. SpMV with long rows on S
 
-每行 64 个非零元、只用一个和，每次循环处理 1、2、4 个非零元：S 0.69 / 0.91 / 0.93，P 0.51 / 0.58 / 0.58，E 0.49 / 0.49 / 0.49 个非零元/周期。S 档只要把跳转的次数减半就快三分之一，所以限制是同时在途的跳转分支数。
+64 nonzeros per row and a single sum, with 1, 2 or 4 nonzeros per pass of the loop: S 0.69 / 0.91 / 0.93, P 0.51 / 0.58 / 0.58, E 0.49 / 0.49 / 0.49 nonzeros/cycle. On S, halving the number of taken branches is enough to make it a third faster, so the limit is the number of taken branches in flight at the same time.
 
-## 5. L2 里的 stencil 与网格形状
+## 5. Stencils in L2 and the shape of the grid
 
-同样大小（每个网格约 2 MB）、不同形状的七点 stencil，每行 3–9 个缓存行、每个平面 6–65 行：S 0.67–0.71，P 0.43–0.46，E 0.38–0.42 点/周期，几乎与形状无关。所以慢下来的原因不是预取在平面边界上中断，而是每一行数据都有固定的代价；模型原来没有计入"写过的行"占用 L1 的时间。
+Seven-point stencils of the same size (about 2 MB per grid) and different shapes, with 3–9 cache lines per row and 6–65 rows per plane: S 0.67–0.71, P 0.43–0.46, E 0.38–0.42 points/cycle, almost independent of the shape. So the slowdown does not come from prefetching that breaks off at plane boundaries; instead, every cache line of data has a fixed cost. The model originally did not include the time for which "written lines" occupy L1.
 
-P 档二维 stencil 在 0.80 和 0.99 两个值之间变化，与形状无关。
+On P, the two-dimensional stencil varies between two values, 0.80 and 0.99, regardless of the shape.
 
-## 6. TLB 的组数与路数
+## 6. Sets and ways of the TLBs
 
-页与页相隔 4 MiB（256 页）和 16 MiB（1024 页）的指针环，不出额外代价的页数：
+Pointer rings with pages 4 MiB (256 pages) and 16 MiB (1024 pages) apart; number of pages that come without extra cost:
 
 | | S | P | E |
 |---|---|---|---|
-| 第一级 | 5 页 | 4 页 | 6 页 |
-| 第二级，相隔 4 MiB | 12 页 | 8 页 | 8 页 |
-| 第二级，相隔 16 MiB | 6 页 | 4 页 | 分不出（第一级已有 6 页） |
+| First level | 5 pages | 4 pages | 6 pages |
+| Second level, 4 MiB apart | 12 pages | 8 pages | 8 pages |
+| Second level, 16 MiB apart | 6 pages | 4 pages | cannot be told apart (the first level already holds 6 pages) |
 
-连同正式运行里相隔 1、8、64 页的结果，推断：第一级 32 组 × 5 / 4 / 6 路，第二级 512 组 × 6 / 4 / 4 路。
+Inferred from this and from the results of the formal runs at distances of 1, 8 and 64 pages: first level 32 sets × 5 / 4 / 6 ways, second level 512 sets × 6 / 4 / 4 ways.
 
-## 7. 沿列访问
+## 7. Walking down a column
 
-每个缓存行只取一个数，互相独立，数据 128 MiB，每行的周期数：
+One number per cache line, independent of each other, 128 MiB of data, cycles per line:
 
-| 步长（行） | 1 | 2 | 4 | 8 | 32 | 128 | 512 |
+| Stride (lines) | 1 | 2 | 4 | 8 | 32 | 128 | 512 |
 |---|---|---|---|---|---|---|---|
 | S | 15.4 | 17.1 | 18.3 | 19.5 | 20.0 | 22.2 | 24.1 |
 | P | 10.9 | 12.7 | 12.7 | 13.3 | 14.7 | 18.8 | 16.5 |
 | E | 7.5 | 9.5 | 12.1 | 12.9 | 12.8 | 14.7 | 13.1 |
 
-完全随机的独立访问（256 MiB）是 13.2 / 15.0 / 11.4。也就是说这种循环里预取没有带来好处，速度由核自己能重叠多少次缺失决定。
+Completely random, independent accesses (256 MiB) take 13.2 / 15.0 / 11.4. In other words, prefetching gains nothing in this kind of loop; the speed is decided by how many misses the core can overlap on its own.
 
-## 8. 每次随机访问带两条别的指令
+## 8. Random accesses with two other instructions each
 
-256 MiB，每次随机访问的周期数：
+256 MiB, cycles per random access:
 
-| 陪伴的指令 | S | P | E |
+| Accompanying instructions | S | P | E |
 |---|---|---|---|
-| 没有 | 13.2 | 15.0 | 11.4 |
-| 两条命中 L1 的 load | 13.3 | 15.3 | 16.8 |
-| 两条整数加 | 13.6 | 18.4 | 12.7 |
-| 两条浮点加 | 13.3 | 15.2 | 11.4 |
+| None | 13.2 | 15.0 | 11.4 |
+| Two loads that hit L1 | 13.3 | 15.3 | 16.8 |
+| Two integer adds | 13.6 | 18.4 | 12.7 |
+| Two floating-point adds | 13.3 | 15.2 | 11.4 |
 
-E 档只在陪伴的是 load 时变慢，所以限制它的是 load 队列（62 项），不是乱序窗口。
+E slows down only when the accompanying instructions are loads, so what limits it is the load queue (62 entries), not the out-of-order window.
 
-## 9. 重排缓冲
+## 9. Reorder buffer
 
-结论 reviewer 由第一轮数据推出一个模型：每个条目最多放 7 条指令，其中最多一条 load 或 store；条目数 S 约 484、P 约 222、E 约 152。它对下面几种填充的预测，在做实验之前就写定了：
+From the data of the first round, a conclusion reviewer derived a model: an entry holds at most 7 instructions, at most one of them a load or a store; the number of entries is about 484 on S, about 222 on P and about 152 on E. Its predictions for the fillers below were written down before the experiment was run:
 
-| 填充（放在一串除法之后） | 预测的台阶 S / P / E | 实测的台阶 |
+| Filler (after a chain of divisions) | Predicted step S / P / E | Measured step |
 |---|---|---|
-| 1 条 load + 6 条 `nop` | 3390 / 1550 / 1060 | 3290–3430 / 1512–1554 / 1050–1085 |
-| 1 条 load + 7 条 `nop` | 1940 / 890 / 610 | 1840–1960 / 848–912 / 600–640 |
-| 4 条 load + 1 条 store + 1 条分支 | 484 / 222 / 152 | 572–584 / 258–264 / 174–186 |
+| 1 load + 6 `nop` | 3390 / 1550 / 1060 | 3290–3430 / 1512–1554 / 1050–1085 |
+| 1 load + 7 `nop` | 1940 / 890 / 610 | 1840–1960 / 848–912 / 600–640 |
+| 4 loads + 1 store + 1 branch | 484 / 222 / 152 | 572–584 / 258–264 / 174–186 |
 
-前两行吻合。第三行多出 1.2 倍：6 条指令占了 5 个条目，说明分支可以和前一条 load 或 store 放在一起。如果限制是一个独立的、480 / 220 项的 load 队列，第三行应该在 726 / 330 附近。
+The first two rows agree. The third is higher by a factor of 1.2: 6 instructions take up 5 entries, which shows that a branch can share an entry with the load or store before it. If the limit were a separate load queue of 480 / 220 entries, the third row would be at about 726 / 330.
 
-## 10. 浮点延迟与单元
+## 10. Floating-point latencies and units
 
-一条链里两种运算交替，每一对的周期数：
+Two operations take turns in one chain, cycles per pair:
 
 | | S | P | E |
 |---|---|---|---|
@@ -118,163 +118,173 @@ E 档只在陪伴的是 load 时变慢，所以限制它的是 load 队列（62 
 | `fmul` + `fneg` | 5.00 | 5.00 | 4.61 |
 | `fadd` + `fmul` | 5.04 | 5.52 | 6.00 |
 
-`fneg` 单独是 2，所以 `fadd` 的结果给别的运算要 3 个周期，`fmadd` 要 4 个；只有交给下一条同类的加法、而且落在同一个单元里时，才各少一个周期。E 档带 `fneg` 的两对更快，像是 `fneg` 与相邻的运算合并了，没有查。
+`fneg` alone takes 2, so the result of an `fadd` reaches other operations after 3 cycles and that of an `fmadd` after 4. Each takes one cycle less only when the result goes to the next addition of the same kind and that one lands on the same unit. On E, two of the pairs with `fneg` are faster, as if `fneg` were merged with the operation next to it; this was not looked into.
 
-其它：
+Other results:
 
-- `ldr q` 与 `scvtf`（或 `fmov d, x`）1:1 混合，总共每周期 3 / 2 / 2 条，正好是 load 的条数：整数寄存器到浮点寄存器的移动走 load 的管道。
-- 带移位 3 的 `add` 与普通 `add` 1:1 混合，总共 4.6 / 2.67 / 2.67 条：带移位的加法占两次整数单元。
-- 每 10 条里有 8 条 `lsl` 时，S 档每周期 7.75 条 `lsl`：整数单元至少 8 个，仍不能说正好 8 个。
-- P 档的标量乘法在乘数放在 `v29` 时有时每周期只有 2.5 条，换成放在 `v30` 就稳定在 3 条；每 60 条重写一次 `v29` 没有用。不清楚。
+- `ldr q` and `scvtf` (or `fmov d, x`) mixed 1:1 reach 3 / 2 / 2 per cycle in total, exactly as many as loads alone: moves from integer to floating-point registers go through the load pipes.
+- `add` with a shift of 3 and plain `add` mixed 1:1 reach 4.6 / 2.67 / 2.67 in total: an add with a shift occupies an integer unit twice.
+- When 8 of every 10 instructions are `lsl`, S executes 7.75 `lsl` per cycle: there are at least 8 integer units, but it still cannot be said that there are exactly 8.
+- On P, scalar multiplications sometimes reach only 2.5 per cycle when the multiplier is in `v29`; with the multiplier in `v30` they reach a steady 3. Rewriting `v29` every 60 instructions does not help. The reason is unclear.
 
-## 11. 误预测与行长序列
+## 11. Mispredictions and sequences of row lengths
 
-- 分支方向是随机的，两个方向各占一半：与方向固定的分支相比，每次误预测 13.3 / 14.5 / 13.4 周期。改成 1/4 对 3/4，并假定只有少数方向的那 1/4 预测错，得 15.0 / 17.4 / 14.6。预测器未必做得到这么好，所以后一组偏高；真实代价大约在 13–17 之间。
-- 随机行长序列能记住多长：S 到 32,768 行仍只要 12.3 周期/行，49,152 行开始变差；P 在 12,288–16,384 行时已经不稳；E 在 12,288 行时已经记不住。
+- Branches with a random direction, each direction half of the time: compared with branches of constant direction, a misprediction costs 13.3 / 14.5 / 13.4 cycles. With the directions split 1/4 to 3/4, and assuming that only the 1/4 in the rarer direction is predicted wrongly, the result is 15.0 / 17.4 / 14.6. The predictor is not necessarily that good, so the second set of numbers is too high; the true cost is roughly 13–17 cycles.
+- How long a random sequence of row lengths can be and still be remembered: on S, up to 32,768 rows still take only 12.3 cycles/row, and from 49,152 rows on it gets worse; on P, 12,288–16,384 rows are already unsteady; on E, 12,288 rows can no longer be remembered.
 
-## 12. 停顿之后再用 SME
+## 12. Using SME after a pause
 
-进入流式模式、做一次外积、读回结果、退出，所需周期（已减去停顿）：
+Cycles needed to enter streaming mode, do one outer product, read the result back and leave (pause already subtracted):
 
-| 停顿（周期） | 0 | 300 | 400 | 500 | 1,000 | 2,000 | 10,000 | 100,000 | 200,000 |
+| Pause (cycles) | 0 | 300 | 400 | 500 | 1,000 | 2,000 | 10,000 | 100,000 | 200,000 |
 |---|---|---|---|---|---|---|---|---|---|
 | S | 161 | 173 | 178 | 3,538 | 3,042 | 2,220 | 2,119 | 1,473 | 726 |
 | P | 154 | 167 | 912 | 812 | 728 | 728 | 729 | 741 | 743 |
 | E | 121 | 220 | 768 | 716 | 612 | 565 | 612 | 567 | 574 |
 
-- 停顿不到 300–400 个周期（约 0.1 微秒）不要紧，再长单元就要重新唤醒。
-- S 档从 500 到 1,500 周期的停顿，"停顿 + 代价"都是约 4,040 周期，即 1.0 微秒：像是两次唤醒之间至少要隔 1 微秒。
-- 不碰 ZA（`smstart sm`）代价相同。同样的事用 NEON 做，停顿之后只要约 40 周期。
-- 反复唤醒期间核自己的频率也降了：S 4.47 → 4.04 GHz，P 4.41 → 4.00 GHz。
+- Pauses of less than 300–400 cycles (about 0.1 microseconds) do not matter; after longer ones the unit has to wake up again.
+- On S, for pauses from 500 to 1,500 cycles, "pause + cost" is always about 4,040 cycles, that is 1.0 microseconds: it looks as if at least 1 microsecond has to pass between two wake-ups.
+- Without touching ZA (`smstart sm`) the cost is the same. Doing the same with NEON takes only about 40 cycles after a pause.
+- While the unit is woken up again and again, the clock of the core itself drops as well: S 4.47 → 4.04 GHz, P 4.41 → 4.00 GHz.
 
-## 13. 能量计数器包括 SME 单元
+## 13. The energy counter includes the SME unit
 
-矩阵乘的微内核（深度 512），每步 4 条外积里保留 1、2、4 条，其余换成整数加；每步的周期数、每周期指令数和频率都不变。功率：S 4.9 / 6.0 / 8.4 W，P 4.0 / 5.0 / 7.4 W。每多一条外积多出约 1.1–1.2 W，所以至少外积本身的能量计入了调用线程。E 档大多没有读数。
+Micro-kernel for matrix multiplication (depth 512): of the 4 outer products in each step, 1, 2 or 4 are kept and the others are replaced by integer adds; the cycles per step, the instructions per cycle and the clock stay the same. Power: S 4.9 / 6.0 / 8.4 W, P 4.0 / 5.0 / 7.4 W. Every additional outer product adds about 1.1–1.2 W, so at least the energy of the outer products themselves is charged to the calling thread. On E there was mostly no reading.
 
-## 14. S 档的 1.5 MB L2 是每核私有的
+## 14. The 1.5 MB L2 of the S tier is private to each core
 
-两个 S 线程各自在自己的 1 MiB 环上随机走：每纳秒 0.38 → 0.73 次访问。如果两个核共用一块 1.5 MB，两个环放不下，应该几乎不增加。
+Two S threads walk at random, each around a 1 MiB ring of its own: 0.38 → 0.73 accesses per nanosecond. If the two cores shared one 1.5 MB cache, the two rings would not fit into it and there should be hardly any increase.
 
-## 15. L2 与内存之间还有一级缓存
+## 15. There is another cache level between L2 and memory
 
-先把环走热再测（每个测试 60 个样本），随机 load 的 ns：
+The ring is walked until it is warm and only then measured (60 samples per test); ns per random load:
 
-| 环的大小 | 8 MB | 10 MB | 12 MB | 16 MB | 20 MB | 24 MB | 32 MB | 48 MB | 64 MB | 128 MB |
+| Size of the ring | 8 MB | 10 MB | 12 MB | 16 MB | 20 MB | 24 MB | 32 MB | 48 MB | 64 MB | 128 MB |
 |---|---|---|---|---|---|---|---|---|---|---|
 | S | 7 | 7 | 7 | 7 | 7–8 | 12–17 | 24–30 | 53–60 | 75–81 | 84 |
 | P | 7 | 7 | 7–8 | 10–13 | 18–20 | 14 | 35–42 | 77 | 87 | 90 |
 | E | 9 | 26 | 26 | 35–40 | 35–55 | 50–65 | 85 | 53–87 | 88 | 90 |
 
-E 档超过自己的 8 MB 之后不是直接到内存：10 和 12 MB 的环都是约 26 ns，说明几乎每次都在下一级命中。S、P 的 32 MB 环也远快于内存。20 MB 的 L2 加上约 16 MB 的系统级缓存（Macworld 的说法）与这些数字相容。
+Beyond its own 8 MB, E does not go straight to memory: the rings of 10 and 12 MB both take about 26 ns, which shows that almost every access hits in the next level. On S and P, the ring of 32 MB is also much faster than memory. An L2 of 20 MB plus a system-level cache of about 16 MB (according to Macworld) is consistent with these numbers.
 
-第一轮正式运行里 10–48 MB 的点大多是冷的：校准发生在数据进入缓存之前。框架为此加了按数据量预热，见 `docs/framework.md` 3.3 节。
+In the first round of formal runs, the points at 10–48 MB were mostly cold: the calibration took place before the data had reached the cache. For this reason the framework got a warm-up in proportion to the amount of data, see section 3.3 of `docs/framework.md`.
 
-## 16. L2 里的三维 stencil 慢在写流上
+## 16. The three-dimensional stencil in L2 loses its time on the stream it writes
 
-七点 stencil，数据在 L2（每个网格约 2 MB），每次改一处，点/周期（每档 3 次启动，次次相同）：
+Seven-point stencil, data in L2 (about 2 MB per grid), one change at a time, points/cycle (3 invocations per tier, the same every time):
 
-| 改动 | S | P | E |
+| Change | S | P | E |
 |---|---|---|---|
-| 原样 | 0.707 | 0.43 | 0.42 |
-| store 总写同一处 | 0.825 | 0.51 | 0.48 |
-| 同样的循环，数据在 L1 | 0.842 | 0.54 | 0.49 |
-| 去掉全部浮点运算 | 0.718 | 0.43 | 0.43 |
-| 同上，store 总写同一处 | 0.842 | 0.51 | 0.48 |
-| 左右邻居的 load 改成对齐的 | 0.720 | 0.44 | 0.43 |
+| None | 0.707 | 0.43 | 0.42 |
+| All stores go to the same place | 0.825 | 0.51 | 0.48 |
+| Same loop, data in L1 | 0.842 | 0.54 | 0.49 |
+| All floating-point operations removed | 0.718 | 0.43 | 0.43 |
+| Same as the previous row, and all stores go to the same place | 0.842 | 0.51 | 0.48 |
+| Loads of the left and right neighbors replaced by aligned ones | 0.720 | 0.44 | 0.43 |
 
-写流一去掉，速度就接近数据在 L1 的时候，折合每个写过的行 3.2 / 6.1 / 4.3 个周期。与浮点运算、不对齐的 load 无关；store 分散还是集中、两个网格的相对位置也试过，没有影响。二维 stencil 在 S 档做同样的改动几乎没有变化（每行 0.08 个周期）。专门测写行代价的循环（`memory.stream.reload_copy_*`）里，S、P 档也几乎没有代价。为什么只有三维的 stencil 要付这个代价，没有找到原因。
+Without the write stream, the speed is close to that with the data in L1; the difference amounts to 3.2 / 6.1 / 4.3 cycles per written line. It has nothing to do with the floating-point operations or the unaligned loads. Spreading the stores out or grouping them, and the position of the two grids relative to each other, were tried as well and have no effect. On S, the same change to the two-dimensional stencil makes almost no difference (0.08 cycles per line). In the loops made to measure the cost of written lines (`memory.stream.reload_copy_*`), S and P show almost no cost either. No reason was found why only the three-dimensional stencil has to pay this cost.
 
-## 17. 跳转分支：条件的和无条件的
+## 17. Taken branches: conditional and unconditional
 
-窗口测试原来用无条件跳转 `b` 做填充，而循环末尾是比较加条件跳转。换成四种条件跳转：`cbz`；共用一次比较的 `b.eq`；`cmp` 加 `b.eq` 成对；`add`、`cmp`、`b.eq` 三条一组。台阶处的跳转条数（三次启动相同）：
+The window test originally used the unconditional branch `b` as filler, whereas a loop ends with a compare and a conditional branch. Four kinds of conditional branches were tried instead: `cbz`; `b.eq` that all share one compare; pairs of `cmp` and `b.eq`; groups of three, `add`, `cmp` and `b.eq`. Number of taken branches at the step (the same in all three invocations):
 
 | | S | P | E |
 |---|---|---|---|
-| 无条件 | 56–60，再到 112–116 | 56–60 | 52–56 |
-| 四种条件跳转 | 56–58，再到 112–114 | 56–58 | 52–56 |
+| Unconditional | 56–60, then 112–116 | 56–60 | 52–56 |
+| The four conditional kinds | 56–58, then 112–114 | 56–58 | 52–56 |
 
-- 没有差别，所以"条件跳转的上限更低"不成立。
-- S 档在 57 条处另有一个 38 个周期的小台阶，那是测法的产物：每一轮有两组填充，一组超过容量的一半，下一轮的长操作就要晚一点进来。所有填充在三档上都有这样一个小台阶，位置都在容量的一半（文档核对时发现，用正式结果复核过）。所以 S 档的上限就是 114 条。
+- There is no difference, so "conditional branches have a lower limit" does not hold.
+- At 57 branches, S has another, small step of 38 cycles. It is an artifact of the method: every iteration contains two groups of fillers, and once one group exceeds half the capacity, the long operation of the next iteration comes in a little later. All fillers show such a small step on all three tiers, always at half the capacity (noticed when the documents were checked, and verified with the formal results). So the limit on S is 114 branches.
 
-## 18. S 档长行 SpMV：不是后变址的问题
+## 18. SpMV with long rows on S: post-index addressing is not the problem
 
-每行 64 个非零元、只用一个和，数据在 L1，非零元/周期：
+64 nonzeros per row, a single sum, data in L1, nonzeros/cycle:
 
-| 写法 | S | P | E |
+| Variant | S | P | E |
 |---|---|---|---|
-| 两条后变址 load（项目里的写法） | 0.668 | 0.509 | 0.490 |
-| 一条后变址 | 0.687 | 0.511 | 0.468 |
-| 没有后变址，用一个计数器 | 0.687 | 0.503 | 0.472 |
-| 每次循环两个非零元 | 0.915 | 0.583 | 0.487 |
+| Two post-index loads (as in the project) | 0.668 | 0.509 | 0.490 |
+| One post-index load | 0.687 | 0.511 | 0.468 |
+| No post-index load, one counter instead | 0.687 | 0.503 | 0.472 |
+| Two nonzeros per pass of the loop | 0.915 | 0.583 | 0.487 |
 
-去掉后变址只快 3%，把跳转减半快 37%，所以限制与跳转分支有关。但模型的模拟里，在途跳转的上限取测到的 114 条得 0.87，要取约 70 条才得到实测的 0.668。这个差别没有解释。
+Removing the post-index loads makes it only 3% faster, halving the taken branches makes it 37% faster, so the limit has to do with taken branches. In the simulation of the model, however, the measured limit of 114 taken branches in flight gives 0.87; it takes a limit of about 70 to arrive at the measured 0.668. This difference is not explained.
 
-## 19. E 档的 store 队列
+## 19. The store queue of the E tier
 
-填充换成不能合并的 store，台阶处的条数：
+The fillers are now stores that cannot be merged; number of stores at the step:
 
-| 填充 | S，late / miss | P | E |
+| Filler | S, late / miss | P | E |
 |---|---|---|---|
-| 8 字节，相邻（项目里的写法） | 136–140 / 136–140 | 100–104 / 100–104 | 108–116 / 108–116 |
-| 8 字节，各在一个缓存行 | 136–140 / 136–140 | 100–104 / 100–104 | 56–58 / 不稳，40–60 |
-| 16 字节，相邻 | 136–140 / 136–140 | 100–104 / 100–104 | 56–58 / 不稳，52–64 |
+| 8 bytes, adjacent (as in the project) | 136–140 / 136–140 | 100–104 / 100–104 | 108–116 / 108–116 |
+| 8 bytes, each in a cache line of its own | 136–140 / 136–140 | 100–104 / 100–104 | 56–58 / unsteady, 40–60 |
+| 16 bytes, adjacent | 136–140 / 136–140 | 100–104 / 100–104 | 56–58 / unsteady, 52–64 |
 
-E 档把相邻的两条 8 字节 store 合成一条，队列其实只有约 57 项。S、P 档三种填充一致，138 和 102 就是队列的大小。跟在除法之后时，E 档隔开的 store 能到 144–152 条，正好是重排缓冲的条目数。
+E merges two adjacent 8-byte stores into one; its queue really has only about 57 entries. On S and P the three fillers agree, so 138 and 102 are the sizes of the queues. When they follow divisions, stores that are apart reach 144–152 on E, exactly the number of entries of the reorder buffer.
 
-## 20. 固定步长的预取
+## 20. Prefetching with a constant stride
 
-`memory.latency.stride_*` 沿 64 MiB 按固定步长走，一趟走完再走相邻的一行。reviewer 指出：上一趟顺带取来的相邻行可能还在 L2 里，看起来像预取认出了步长。这里把各趟的次序打乱，走过相邻行的两趟之间隔开三分之一的趟数；另外加测不是 2 的幂的步长。每个 load 的周期数（三次启动的中位数；随机次序是 384 / 393 / 261）：
+`memory.latency.stride_*` walks through 64 MiB with a constant stride; after one pass comes the next, one line further on. A reviewer pointed out that the adjacent lines brought in along with the previous pass may still be in L2, which would look as if the prefetcher had recognized the stride. Here the order of the passes was shuffled so that a third of all passes lie between two passes over adjacent lines; strides that are not powers of 2 were measured in addition. Cycles per load (median of three invocations; in random order it is 384 / 393 / 261):
 
-| 步长（行） | 2 | 3 | 4 | 6 | 8 | 12 | 16 | 24 | 32 | 48 | 64 | 96 | 128 | 256 |
+| Stride (lines) | 2 | 3 | 4 | 6 | 8 | 12 | 16 | 24 | 32 | 48 | 64 | 96 | 128 | 256 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| S，原来的次序 | 58 | 39 | 113 | 70 | 23 | – | 25 | – | 25 | – | 27 | – | 56 | 57 |
-| S，隔开 | 58 | 41 | 112 | 74 | 23 | 178 | 25 | 176 | 25 | 209 | 29 | 98 | 55 | 57 |
-| P，原来的次序 | 56 | 52 | 113 | 87 | 22 | – | 27 | – | 33 | – | 36 | – | 39 | 41 |
-| P，隔开 | 56 | 49 | 107 | 86 | 22 | 187 | 27 | 187 | 33 | 155 | 36 | 80 | 39 | 38 |
-| E，原来的次序 | 19 | 49 | 30 | 30 | 32 | – | 32 | – | 24 | – | 60 | – | 91 | 46 |
-| E，隔开 | 19 | 51 | 32 | 33 | 34 | 32 | 32 | 27 | 25 | 66 | 60 | 91 | 89 | 46 |
+| S, original order | 58 | 39 | 113 | 70 | 23 | – | 25 | – | 25 | – | 27 | – | 56 | 57 |
+| S, kept apart | 58 | 41 | 112 | 74 | 23 | 178 | 25 | 176 | 25 | 209 | 29 | 98 | 55 | 57 |
+| P, original order | 56 | 52 | 113 | 87 | 22 | – | 27 | – | 33 | – | 36 | – | 39 | 41 |
+| P, kept apart | 56 | 49 | 107 | 86 | 22 | 187 | 27 | 187 | 33 | 155 | 36 | 80 | 39 | 38 |
+| E, original order | 19 | 49 | 30 | 30 | 32 | – | 32 | – | 24 | – | 60 | – | 91 | 46 |
+| E, kept apart | 19 | 51 | 32 | 33 | 34 | 32 | 32 | 27 | 25 | 66 | 60 | 91 | 89 | 46 |
 
-- 隔开之后没有变慢，所以确实是预取，不是相邻行留在 L2 里。
-- S、P 档对 2 的幂的步长（8 到 256 个缓存行）很有效，对 3 和 6 也有效，对 12、24、48 差得多，只比随机快一倍。看不出规律。
-- E 档 48 行以内的步长都有效，与是不是 2 的幂无关。
-- 循环里放 1 条还是 13 条 load 没有差别。
+- Keeping the passes apart does not make it slower, so this really is prefetching and not adjacent lines left in L2.
+- On S and P, prefetching is very effective for strides that are powers of 2 (8 to 256 cache lines) and also effective for 3 and 6; for 12, 24 and 48 it helps much less, and these are only twice as fast as random order. No rule is apparent.
+- On E, it is effective for all strides up to 48 lines, whether they are powers of 2 or not.
+- Whether the loop contains 1 or 13 loads makes no difference.
 
-## 21. S 档停顿之后用 SME，取决于另一个 S 核忙不忙
+## 21. SME after a pause on S depends on whether the other S core is busy
 
-同第 12 节，减去停顿之后的周期数：
+As in section 12, cycles with the pause subtracted:
 
-| 停顿（周期） | 0 | 300 | 500 | 1,000 | 3,000 | 10,000 | 100,000 | 1,000,000 |
+| Pause (cycles) | 0 | 300 | 500 | 1,000 | 3,000 | 10,000 | 100,000 | 1,000,000 |
 |---|---|---|---|---|---|---|---|---|
-| 另一个 S 核空闲 | 161 | 173 | 3,320–3,540 | 2,710–3,040 | 2,130–2,210 | 1,510–2,120 | 740–1,470 | 730 |
-| 另一个 S 核在忙（占位线程） | 161 | 173 | 808 | 712 | 712 | 713 | 722 | 730 |
+| Other S core idle | 161 | 173 | 3,320–3,540 | 2,710–3,040 | 2,130–2,210 | 1,510–2,120 | 740–1,470 | 730 |
+| Other S core busy (spinner thread) | 161 | 173 | 808 | 712 | 712 | 713 | 722 | 730 |
 
-所以第 12 节里"两次唤醒之间至少隔 1 微秒"不是 S 核或 SME 单元固有的，只在整个 S 档只有一个核在工作时出现，推断与电源管理有关。P 档测的时候两个 S 核都被占位线程占满，因此看不到这个现象。
+So what section 12 describes, "at least 1 microsecond between two wake-ups", is not inherent in the S core or the SME unit. It occurs only while a single core is at work in the whole S tier; inferred to be a matter of power management. When P is measured, spinner threads occupy both S cores, so this does not show up there.
 
-## 22. 背景负载的影响
+## 22. The effect of background load
 
-用户问：别的应用开着，会不会影响结果？用可控的负载测：普通优先级（默认 QoS）的 1 或 4 个线程纯计算，或者 1 或 2 个线程不停地读各自的 256 MiB。每种情形 2–3 次启动，与安静时比，速度的变化（按时间；方括号里按周期）：
+The user asked: do other applications affect the results when they are open? This was measured with controlled loads: 1 or 4 threads of normal priority (default QoS) that only compute, or 1 or 2 threads that keep reading 256 MiB each. 2–3 invocations per case; change in speed compared with a quiet machine (by time; in square brackets by cycles):
 
-| 测试 | 档 | 计算，1 个线程 | 计算，4 个线程 | 读内存，1 个线程 | 读内存，2 个线程 |
+| Test | Tier | Computing, 1 thread | Computing, 4 threads | Reading memory, 1 thread | Reading memory, 2 threads |
 |---|---|---|---|---|---|
-| L1 里的 dot、NEON 矩阵乘 | S | −5% [−1%] | −7% [−1%] | −6% 到 −8% [0] | −8% 到 −13% [0 到 −2%] |
-| | P、E | 0 | −1% 到 0 | 0 | −1% 到 0 |
-| SME 矩阵乘 | S、P | −1% | −1% | −1% 到 −2% | −27% 到 −29% |
+| In L1: dot, NEON matrix multiplication | S | −5% [−1%] | −7% [−1%] | −6% to −8% [0] | −8% to −13% [0 to −2%] |
+| | P, E | 0 | −1% to 0 | 0 | −1% to 0 |
+| SME matrix multiplication | S, P | −1% | −1% | −1% to −2% | −27% to −29% |
 | | E | 0 | 0 | 0 | −1% |
-| L2 里的 dot、三维 stencil | S | −1% 到 −5% [0] | −3% 到 −6% [0] | −9% 到 −12% [−1% 到 −2%] | −12% 到 −14% [−3% 到 −4%] |
-| | P、E | 0 | −2% 到 +1%；P 的 dot +20% | −2% 到 0 | −6% 到 −1% |
-| L2 延迟（4 MB） | S、P | −5% 到 +2% [0 到 +2%] | −4% 到 −2% | −14% [−9% 到 −14%] | −25% 到 −30% |
-| | E | 不变 | 不稳 | 不稳 | 不稳（一次 7.8 ns，一次 101 ns；安静时 6.0） |
-| 内存延迟（256 MB） | S、P | −4% 到 −1% [+1%] | −4% 到 0 [+2%] | −17% 到 −20% | −24% 到 −27% |
-| | E | 3 次里 2 次 −45% | 2 次里 1 次 −45% | −14% | −20% |
-| 读、复制内存（512 MB） | S、P | −4% 到 +2% | −8% 到 +1% | −25% 到 −33% | −48% 到 −54% |
-| | E | −4% 到 −10%，不稳 | −3% 到 −9%，不稳 | −15% | −31% 到 −40% |
-| 内存里的 SpMV | 全部 | −1% 到 −6% | −1% 到 −5% | −17% 到 −24% | −24% 到 −33% |
-| 两个 S 线程一起读内存 | S | 没有有效样本 | 没有 | 没有 | 没有 |
+| In L2: dot, three-dimensional stencil | S | −1% to −5% [0] | −3% to −6% [0] | −9% to −12% [−1% to −2%] | −12% to −14% [−3% to −4%] |
+| | P, E | 0 | −2% to +1%; dot on P +20% | −2% to 0 | −6% to −1% |
+| L2 latency (4 MB) | S, P | −5% to +2% [0 to +2%] | −4% to −2% | −14% [−9% to −14%] | −25% to −30% |
+| | E | unchanged | unsteady | unsteady | unsteady (7.8 ns once, 101 ns once; 6.0 when quiet) |
+| Memory latency (256 MB) | S, P | −4% to −1% [+1%] | −4% to 0 [+2%] | −17% to −20% | −24% to −27% |
+| | E | −45% in 2 of 3 invocations | −45% in 1 of 2 invocations | −14% | −20% |
+| Reading and copying memory (512 MB) | S, P | −4% to +2% | −8% to +1% | −25% to −33% | −48% to −54% |
+| | E | −4% to −10%, unsteady | −3% to −9%, unsteady | −15% | −31% to −40% |
+| SpMV in memory | all | −1% to −6% | −1% to −5% | −17% to −24% | −24% to −33% |
+| Two S threads reading memory together | S | no valid samples | none | none | none |
 
-- **以周期计的核内结果几乎不受影响**，最多 2%。S 档按时间算慢 5%–13%，全是时钟：安静的三次里两次在 4.79 GHz、一次在 4.58，后台计算时是 4.54（1 个线程）和 4.48（4 个线程），后台读内存时 4.2–4.5。与 4.58 GHz 的那次比，后台计算只慢 1%–3%。
-- **受影响的是共用的东西**：内存带宽和延迟、L2、SME 单元读数据的通路。读内存的负载影响最大，两个线程就占掉一半带宽。
-- **这类影响框架发现不了**：表里大多数情形的状态仍是 `ok`。只有要占满某一档全部核心的多线程测试会得不到有效样本。所以正式测量时要关掉大量读写内存的程序。
-- E 档的内存延迟有第二个状态，约 167 ns（平时 91）：后台有计算负载的 5 次启动里出现 3 次，状态都是 `ok`；安静时、以及后台读内存时没有见过。
-- P 档 L2 里的 dot 在后台有 4 个计算线程时反而快两成，落在较快的那一档（见第二轮结果的未解问题）。
+- **Results in cycles from within the core are hardly affected**, 2% at most. Measured by time, S is 5%–13% slower, and all of that is the clock: of the three quiet invocations, two ran at 4.79 GHz and one at 4.58; with computation in the background it was 4.54 (1 thread) and 4.48 (4 threads), with memory reads in the background 4.2–4.5. Compared with the invocation at 4.58 GHz, computation in the background makes it only 1%–3% slower.
+- **What is affected is what is shared**: memory bandwidth and latency, L2, and the path on which the SME unit reads its data. Background threads that read memory have the largest effect; two of them take away half the bandwidth.
+- **The framework cannot detect this kind of effect**: in most cases in the table the status is still `ok`. Only tests with several threads that need all cores of a tier end up without valid samples. So programs that read or write a lot of memory have to be closed for formal measurements.
+- The memory latency of E has a second state, about 167 ns (normally 91): it appeared in 3 of the 5 invocations with a computing load in the background, each time with the status `ok`; it was not seen on a quiet machine or with memory reads in the background.
+- On P, the dot in L2 is actually a fifth faster with 4 computing threads in the background; it lands in the faster of its states (see the open questions in the results of the second round).
 
-第二轮正式测量时屏幕一直关着，开始时系统负载 1.8，数值与这里安静时的相差不到 5%：读内存 98.5 / 94.1 / 41.5 对 103 / 92.6 / 42.4 GB/s，内存延迟 86 / 91 / 91 对 84 / 91 / 92 ns，S 档的 NEON 矩阵乘 72 对 75 GFLOPS（时钟 4.58 对 4.79 GHz）。例外是 P 档 L2 里的 dot，每纳秒 6.5 对 5.7 个元素，它本来就有几个状态。
+During the formal measurements of the second round the screen was off all the time, and the system load was 1.8 at the start. The numbers differ by less than 5% from those of the quiet machine here: reading memory 98.5 / 94.1 / 41.5 against 103 / 92.6 / 42.4 GB/s, memory latency 86 / 91 / 91 against 84 / 91 / 92 ns, NEON matrix multiplication on S 72 against 75 GFLOPS (clock 4.58 against 4.79 GHz). The exception is the dot in L2 on P, 6.5 against 5.7 elements per nanosecond; it has several states anyway.
+
+## 23. Hardware events cannot be counted on this system
+
+The hardware event counters could check directly what the results only infer from times, such as where a load gets its data or how many branches are mispredicted. The private frameworks kperf and kperfdata give access to them, for root only. With the user's consent this was tried on macOS 27.0 (26A8425):
+
+- Root may take the counters (`kpc_force_all_ctrs_set`), and an empty configuration is accepted.
+- Every real event is refused with "Operation not permitted": all 134 configurable events of the system's own table for this chip (`/usr/share/kpep`), counted in user code only as well as in user and kernel code.
+- `kern.cpc.secure` is 1. According to Apple's published kernel sources, the kernel then admits only events on a list of its own; on this system that list appears to be empty for this chip (inferred).
+
+So the counts are not available without lowering the security settings of the system, which was not done.

@@ -1,19 +1,19 @@
-# memory：内存层级参数
+# memory: parameters of the memory hierarchy
 
-测 L1 之外的东西：各级缓存的延迟与带宽、硬件预取、写策略、TLB、并行的缓存缺失数、多线程下的带宽饱和。
+These tests measure what lies beyond L1: latency and bandwidth of each cache level, hardware prefetching, write policy, the TLB, the number of cache misses handled in parallel, and the saturation of bandwidth with multiple threads.
 
-- 测试名以 `memory.` 开头，同样必须写 `explains`。
-- 数据规模或步长用声明里的 `param` 表示，一个规模一个测试。
-- 延迟以周期计，但内存延迟的本质是时间：比较各档时看 `ns_per_op`。E 档要用 `--e-mode fill` 测，否则频率不定。
-- 大的指针环每次运行接着上次的位置往下走，否则数据会留在缓存里。
-- L1（以及 S 档私有的 L2）把一行的两半分开存。小于 4 MiB 的指针环每行放两个指针，否则容量会显得大一倍；更大的环每行一个。
-- 每个 S 核在共享的 L2 之前还有自己的一级，约 1.5 MB：两个 S 线程各走一个 1 MiB 的环，每个线程每次访问的周期数不变（探查，2026-12-29）。
-- 带宽随线程数的变化用同一批 `memory.stream.*` 测试加 `--threads` 测，数组用 128 MiB 的（更小的会有一部分命中缓存，更大的内存不够）。一个测试连同全部线程要用的内存超过物理内存的三分之一时，`m6bench` 直接退出。
+- Test names start with `memory.`, and here, too, `explains` is required.
+- The size of the data or the stride is given by `param` in the declaration, with one test per size.
+- Latencies are given in cycles, but the latency of memory is by nature a time: to compare the tiers, look at `ns_per_op`. E has to be measured with `--e-mode fill`; otherwise its clock varies.
+- On large pointer rings, every run goes on from where the last one stopped; otherwise the data would still be in the caches.
+- L1 (and the private L2 of S) stores the two halves of a line separately. Pointer rings smaller than 4 MiB have two pointers per line, because the capacity would otherwise appear twice as large; larger rings have one per line.
+- Every S core has another level of its own in front of the shared L2, about 1.5 MB: when two S threads each walk around a ring of 1 MiB, the cycles per access of each thread do not change (probe, 2026-12-29).
+- How the bandwidth changes with the number of threads is measured with the same `memory.stream.*` tests plus `--threads`, using the 128 MiB arrays (smaller ones would partly hit the caches, and for larger ones there is not enough memory). If a test, together with all its threads, needs more than a third of the physical memory, `m6bench` exits at once.
 
-| 文件 | 内容 |
+| File | Contents |
 |---|---|
-| `latency.gen.py` | 随机访问的延迟（全随机、逐页随机、每页只用几行），TLB 的覆盖范围，固定步长下的预取 |
-| `stream.gen.py` | 顺序读、写、原地更新、复制的带宽；循环写法、错位、非时序写、`dc zva` 的影响；受 load 限制的循环每读、写一行多花多少；隔若干行取一个数（按列访问）；并行的流数 |
-| `sme.gen.py` | 流式模式下的带宽，普通的和非时序的 store；ZA 的行、列与内存之间的搬运 |
-| `mlp.gen.py` | K 条独立的指针链；互相独立的随机访问，单独的、各带两条 L1 load 的、各带两条浮点加的：同时在途多少个缓存缺失，受什么限制 |
-| `setup.c` | 指针环和数组 |
+| `latency.gen.py` | latency of random accesses (fully random, random page by page, only a few lines of each page), reach of the TLB, prefetching at a constant stride |
+| `stream.gen.py` | bandwidth of reading and writing in order, of in-place updates and of copies; effect of the way the loop is written, of misalignment, of non-temporal stores and of `dc zva`; how much longer a loop limited by its loads takes for every line it reads or writes; taking one number every few lines (access by columns); number of parallel streams |
+| `sme.gen.py` | bandwidth in streaming mode, with ordinary and with non-temporal stores; moving rows and columns of ZA to and from memory |
+| `mlp.gen.py` | K independent pointer chains; independent random accesses, on their own, each with two L1 loads, or each with two floating-point adds: how many cache misses are in flight at the same time, and what limits them |
+| `setup.c` | pointer rings and arrays |

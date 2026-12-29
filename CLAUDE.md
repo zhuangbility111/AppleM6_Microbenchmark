@@ -1,115 +1,115 @@
 # CLAUDE.md
 
-Apple M6 的 HPC microbenchmark：测 HPC kernel 的性能，测出能解释它的核内与内存层级参数，并用参数预测 kernel 性能来验证。
+HPC microbenchmarks for the Apple M6: measure HPC kernels, measure the in-core and memory parameters that explain them, and check the explanation by predicting the kernels from the parameters.
 
-开始工作前先读：`README.md`（目标、范围、被测机器）、`docs/plan.md`（当前阶段、待决事项）。要写测试或动框架时读 `docs/framework.md`。
+Before starting, read `README.md` (goal, scope, machine) and `docs/plan.md` (current stage, pending decisions). Before writing tests or touching the framework, read `docs/framework.md`.
 
-## 常用命令
+## Common commands
 
 ```sh
-make                                   # 生成并编译 build/m6bench
-make check                             # 框架自测
-build/m6bench --list                   # 列出测试声明
-core/run.py --filter 'incore.*' --tag trial --results-dir <项目外的目录>   # 试跑
-core/run.py                            # 正式跑三档，结果进 results/
-analysis/summarize.py                  # 汇总最近一次运行
+make                                   # generate and compile build/m6bench
+make check                             # self-check of the framework
+build/m6bench --list                   # list the test declarations
+core/run.py --filter 'incore.*' --tag trial --results-dir <directory outside the project>   # trial run
+core/run.py                            # formal run on three tiers, results go to results/
+analysis/summarize.py                  # summarize the latest run
 ```
 
-## 工作方式
+## How to work
 
-1. **先方案，后动手。** 新增一类测试、改动框架或结果格式之前，先在对话里说明方案并得到同意。每个阶段开工前先列出测试清单并确认。回答问题时不顺手往项目里加文件。
-2. **一次性的东西不进项目。** 探查用的小程序、试跑的结果放在会话的临时目录；值得留下的结论写进 `docs/notes/`（文件名带日期）。
-3. **以下事情必须先得到同意：** 安装软件（包括 Homebrew）、使用 sudo、`git push`、删除或改动 `results/` 里已有的运行。`git commit` 只在代码 review 通过后做（见"Review 与印证"），其它时候也要先得到同意。
-4. **只调用确认存在的命令。** 这台机器只装了 Command Line Tools，`/usr/bin` 下不少开发工具只是占位入口，一调用就弹出系统的安装对话框（`dyld_info` 就是这样）。已确认可用：`clang`、`make`、`git`、`nm`、`python3`、`sysctl`、`pmset`、`ioreg`、`caffeinate`，以及 `/opt/homebrew/opt/llvm/bin` 下的工具（Homebrew 的 LLVM 23，2026-12-29 经用户同意安装）。
-5. **语言。** 用中文回复；文档用中文；代码、注释、标识符、提交信息、结果字段用英文。
+1. **Plan first, then act.** Before adding a new kind of test or changing the framework or the result format, explain the plan in the conversation and get the user's consent. Before starting a stage, list its tests and have the list confirmed. Do not add files to the project in passing while answering a question.
+2. **Throwaway things stay out of the project.** Small probe programs and results of trial runs go into the temporary directory of the session; conclusions worth keeping go into `docs/notes/` (with the date in the file name).
+3. **These need consent first:** installing software (Homebrew included), using sudo, `git push`, deleting or changing runs in `results/`. `git commit` only after a code review has passed (see "Review and corroboration"); at any other time it needs consent as well.
+4. **Only call commands that are known to exist.** This machine has only the Command Line Tools; many developer tools in `/usr/bin` are mere stubs that open the system's installation dialog when called (`dyld_info` is one). Known to work: `clang`, `make`, `git`, `nm`, `python3`, `sysctl`, `pmset`, `ioreg`, `caffeinate`, and the tools in `/opt/homebrew/opt/llvm/bin` (LLVM 23 from Homebrew, installed on 2026-12-29 with the user's consent).
+5. **Language.** Reply to the user in Chinese. Everything in the repository is in English: documents (decided by the user on 2026-12-29), code, comments, identifiers, commit messages and result fields.
 
-## 范围
+## Scope
 
-- `incore/`、`memory/` 里的每个测试都必须写出 `explains`：它解释哪个 HPC kernel 的什么行为。写不出来就不属于本项目。
-- 不做纯逆向性质的测量（预测器内部结构、侧信道等），不做 GPU 和神经网络引擎。
-- SME（含 SME2）在范围内：测试写在 `sme*.gen.py` 里，由 Homebrew 的 clang 汇编。
-- PMU 事件需要 root，见 `docs/plan.md` 的待决事项，没定之前不要开始。
+- Every test in `incore/` and `memory/` must state in `explains` which behavior of which HPC kernel it explains. If that cannot be stated, the test does not belong here.
+- No measurements that are pure reverse engineering (internals of predictors, side channels and the like), no GPU, no Neural Engine.
+- SME (including SME2) is in scope: its tests are in `sme*.gen.py` and are assembled by the clang from Homebrew.
+- PMU events cannot be counted: macOS 27 refuses all of them even to root (tried on 2026-12-29 with the user's consent, control experiment 23). Do not lower the security settings of the system for this.
 
-## 被测机器的要点
+## Key facts about the machine
 
-- 三档核心：S（Super）cpu 6–7，P（Performance）cpu 8–11，E（Efficiency）cpu 0–5。设备树里这三档叫 P、M、E，注意设备树的 P 是这里的 S。
-- macOS 没有绑核。放置靠 QoS 加占位线程，而且只是倾向，不是保证。
-- 工具链是 Apple clang 14（不支持 SME2，不支持 OpenMP），另有 Homebrew 的 LLVM 23，只用于 SME 测试和 kernel 的第二份编译。
+- Three tiers of cores: S (Super) cpu 6–7, P (Performance) cpu 8–11, E (Efficiency) cpu 0–5. The device tree calls them P, M and E: its P is our S.
+- macOS has no thread pinning. Placement relies on QoS and spinner threads, and is a preference, not a guarantee.
+- The toolchain is Apple clang 14 (no SME2, no OpenMP), plus LLVM 23 from Homebrew, used only for the SME tests and the second compilation of the kernels.
 
-## 写测试的规矩
+## Rules for writing tests
 
-- 测试只是一份声明加一个 kernel 函数，统一由 `m6bench` 运行。不要自己写计时循环，不要绕开 `core/`。
-- 命名、后缀（`_lat`、`_ind`、`_ch_K`）、寄存器规则见 `docs/framework.md` 第 4 节。测试 `<group>.<area>.<name>` 必须定义在 `<group>/<area>.gen.py` 或 `<group>/<area>.c` 里。
-- `ops` 要与循环体一致。试跑后用结果里的 `instr_per_iter` 核对：它应等于循环体指令数加 2。
-- setup 必须是确定性的；内存用 `m6_scratch_alloc()` 申请。
+- A test is a declaration plus a kernel function; `m6bench` runs all of them. Do not write your own timing loop and do not bypass `core/`.
+- Naming, suffixes (`_lat`, `_ind`, `_ch_K`) and register rules are in section 4 of `docs/framework.md`. A test `<group>.<area>.<name>` must be defined in `<group>/<area>.gen.py` or `<group>/<area>.c`.
+- `ops` must match the loop body. After a trial run, check `instr_per_iter` in the result: it should be the number of instructions in the loop body plus 2.
+- The setup must be deterministic; it gets its memory from `m6_scratch_alloc()`.
 
-## 测量的规矩
+## Rules for measuring
 
-这些都是在这台机器上实际踩到过的。
+Every one of these comes from a mistake that really happened on this machine.
 
-1. **档位要逐样本校验，只看运行前后的 cpu 编号不够。** S 档 1.5 ms 的运行约一成中途到过别的档，其中多数起止都在 S 核上。正式结果用 `counters` 后端；用了 `refchain` 的结果要明说。
-2. **以周期为单位报告。** 以时间为单位的指标要同时给出频率；E 档的这类指标用 `--e-mode fill` 测。
-3. **测 load 延迟不能用值可预测的链。** S、P 档有 load 值预测，自指的指针链只有约 0.5 个周期一次。用随机指针环。
-4. **测单元数用互不相依的指令**，不要用多条相依链，后者会低估。
-5. **`status` 不是 `ok` 的结果不能当结论。** 出现 `partial` 或 `failed` 先查原因。
-6. **正式测量的环境：** 接电源，关低电量模式，关掉不必要的程序。`core/run.py` 会警告并把这些记进 `env.json`。
-7. **数值不合预期时先怀疑测试本身。** 非整数的延迟、与公开资料或上次结果不符，都先做对照实验；解释不了就在 `docs/notes/` 里记为未解问题，不要挑数据，也不要调参数去凑。
-8. **分清"测到的"和"推断的"。** 引用别人的数据要注明来源，并与本项目的测量分开陈述。
-9. **测量独占机器。** 同一时间只允许一个 agent 在机器上测量；正式运行期间，其它 agent 一律停下，包括编译和试跑。占位线程会互相抢核；共享的 L2、内存带宽被别人占用时，样本仍能通过档位校验，数字却可能已经偏了。
+1. **Check the tier for every sample; looking at the cpu number before and after a run is not enough.** About 10% of the 1.5 ms runs on S visited another tier in between, and most of these began and ended on an S core. Formal results use the `counters` backend; results that used `refchain` must say so.
+2. **Report in cycles.** Quantities in units of time must come with the clock; on E they are measured with `--e-mode fill`.
+3. **Do not measure load latency with a chain whose values can be predicted.** S and P predict load values, and a chain through a pointer that points to itself takes only about 0.5 cycles per load. Use rings in random order.
+4. **Count units with independent instructions**, not with several dependent chains, which give too low a number.
+5. **A result whose `status` is not `ok` is no basis for a conclusion.** Look for the reason first when `partial` or `failed` appears.
+6. **Conditions for formal measurements:** AC power, low-power mode off, unnecessary programs closed. `core/run.py` warns about these and records them in `env.json`.
+7. **When a number is not as expected, suspect the test first.** Latencies that are not whole numbers, or results that disagree with published data or with the last run, call for a control experiment. What cannot be explained goes into `docs/notes/` as an open question; do not pick the data that fit, and do not tune parameters until they do.
+8. **Keep "measured" and "inferred" apart.** Quote data of others with their source, and separately from the measurements of this project.
+9. **A measurement needs the machine to itself.** Only one agent may measure at a time; during formal runs all other agents stop, including compiling and trial runs. Spinner threads would compete for cores, and when something else uses the shared L2 or the memory bandwidth, the samples still pass the tier check although the numbers may already be off.
 
-## 多 agent 分工
+## Dividing work among agents
 
-- 适合分出去的：review（按规则本来就要）、彼此独立的 kernel、查资料。reviewer 查一批时，可以接着写下一批，但只写不测。
-- 不适合分出去的：`core/` 的改动、测量、排查异常。
-- subagent 写的代码同样要过 review。
+- Suited for delegation: reviews (required by the rules anyway), kernels that are independent of each other, looking things up. While a reviewer checks one batch, the next may be written, but not measured.
+- Not suited: changes to `core/`, measurements, tracking down anomalies.
+- Code written by a subagent has to pass review like any other.
 
-## Review 与印证
+## Review and corroboration
 
-两条不变式：
+Two invariants:
 
-1. 没经过独立 review 的代码，不用来产出 `results/` 里的正式结果。
-2. 没经过印证的数字，不写成结论（参数表、模型输入、文档里的结论性陈述）；要写只能标"未印证"。
+1. Code that has not passed an independent review does not produce formal results in `results/`.
+2. A number that is not corroborated is not written down as a conclusion (parameter tables, model input, statements in documents); if it has to be written down, it is marked "uncorroborated".
 
-四道网，各有触发时机：
+Four safeguards, each with its own trigger:
 
-1. **框架自测 `make check`。** 一组已知答案的检查：统计函数、参考链每个 `add` 一个周期且每次迭代 10 条指令、两个计时后端结果一致、生成器的拒绝规则。`core/run.py` 在正式运行前自动跑，不通过就不运行。
-2. **代码 review。** 正式运行之前，把上次 review 以来改过的、会影响数字的代码一次交给一个全新上下文的 agent（不继承当前对话）。范围：`core/`、测试及其 setup、`analysis/` 和 `model/` 里参与计算的部分。
-3. **结果印证。** 进参数表的每个参数，要么有两种独立测法且结果一致，要么有一种测法加一个 kernel 层面的验证；否则在表里标"未印证"。
-4. **结论 review。** 一批结果写成结论之前，把原始结果和测试代码交给另一个全新上下文的 agent，让它独立给出数值和解释，并专门找别的解释。与已有结论不一致的地方用对照实验裁决。
+1. **Self-check of the framework, `make check`.** A set of cases with known answers: the statistics functions, one cycle per `add` and 10 instructions per iteration in the reference chain, agreement of the two timing backends, the rules by which the generator refuses code. `core/run.py` runs it before every formal run and refuses to run if it fails.
+2. **Code review.** Before a formal run, all code that can affect a number and has changed since the last review goes to an agent with a fresh context (one that does not inherit the conversation). It covers `core/`, the tests and their setup, and the parts of `analysis/` and `model/` that compute something.
+3. **Corroboration of results.** For every entry of the parameter table there are either two independent ways of measuring that agree, or one way plus a check at the level of a kernel; otherwise the table marks it "uncorroborated".
+4. **Conclusion review.** Before a batch of results becomes conclusions, the raw results and the test code go to another agent with a fresh context, which derives numbers and explanations on its own and looks for other explanations in particular. Where it disagrees with existing conclusions, control experiments decide.
 
-`model/` 的预测对实测是这四道之外的最后一道。
+Comparing the predictions of `model/` with the measurements is the last safeguard beyond these four.
 
-给 reviewer 的任务书：
+The brief for a reviewer:
 
-- 给代码、`docs/framework.md`，结论 review 时再给原始结果。不给预期值，不给已有的结论。
-- 给它的是一份只含这些材料的副本，放在临时目录里。`README.md`、`docs/plan.md`、`docs/notes/` 里有以前测得的数字，不放进副本，并在任务书里写明不要去项目目录里读。
-- 它可以编译、运行、写测试，但只在临时目录里做，不碰项目目录。上面"必须先得到同意"的各条对它同样适用，要写进任务书。
-- 每条意见必须带可复现的失败场景：什么输入或状态下得到什么错误结果。对每个测试，它要回答"测到的是不是 `what` 写的东西"。
+- It gets the code and `docs/framework.md`, for a conclusion review also the raw results. It gets no expected values and no existing conclusions.
+- It gets a copy with nothing but this material, in a temporary directory. `README.md`, `docs/plan.md` and `docs/notes/` contain earlier numbers and are left out of the copy, and the brief says not to read them in the project directory.
+- It may compile, run and write tests, but only in the temporary directory, never in the project directory. Everything above that needs consent needs it here too, and the brief says so.
+- Every finding must come with a reproducible failure scenario: which input or state gives which wrong result. For every test it answers the question "does it measure what `what` says?".
 
-意见的处理：
+Dealing with findings:
 
-- 每条意见先验证：成立就改，并重跑受影响的测量；不成立就写明理由。reviewer 的意见是假设，不是裁决。
-- **由 reviewer 判定"通过"，不由写代码的一方判定。** 改完后把改动和每条意见的处理理由交回同一个 reviewer 复查，它确认没有遗留问题才算通过。
-- 实验裁决不了的分歧（写代码的一方认为不成立、reviewer 仍坚持），连同双方理由报给用户，不自行定论；用户定之前，涉及的部分不提交。
-- 代码 review 通过后在本地提交一次（用户 2026-12-29 授权），不 push。正式运行只在已提交、干净的工作区上做，这样每次结果都能对应到一版 review 过的代码。
-- 每次 review 在 `docs/review-log.md` 记一条：日期、范围（文件；有提交号时写提交号）、意见条数、各自的处理结果。
-- 要跳过任何一道，必须先得到用户同意。
+- Verify every finding first: if it is valid, fix it and repeat the measurements it affects; if not, write down why. A finding is a hypothesis, not a verdict.
+- **The reviewer decides that a review has passed, not the side that wrote the code.** After the changes, the diff and the answer to every finding go back to the same reviewer; the review has passed only when it confirms that nothing is left.
+- Disagreements that no experiment can settle (the author holds a finding to be invalid, the reviewer insists) are reported to the user with the reasons of both sides and not decided alone; until the user has decided, the part concerned is not committed.
+- After a code review has passed, commit once locally (authorized by the user on 2026-12-29), without pushing. Formal runs happen only on a committed, clean working tree, so that every result belongs to a reviewed version of the code.
+- Every review gets an entry in `docs/review-log.md`: date, scope (files, and commit ids where they exist), number of findings, how each was resolved.
+- Skipping any safeguard needs the user's consent first.
 
-不需要 review：文档、试跑、只影响显示的改动、临时探查程序。但探查得出的数字一旦写进文档，就按结论对待。
+No review is needed for documents, trial runs, changes that affect only the display, and throwaway probes. But once a number from a probe is written into a document, it is treated as a conclusion.
 
-现状（2026-12-29）：`core/`、全部测试、kernel、`analysis/` 和 `model/` 都经过了代码 review，结论经过了结论 review，记录在 `docs/review-log.md`。有效的正式结果是第二轮（`results/20261229-091556` 起，提交 `ef2064a`），清单在 `docs/results.md` 第 10 节。第一轮（`20261229-051920` 到 `20261229-064356`）和 `20261229-020536_mac18-1_framework-check` 已被取代，只留在本机，不进 git。提交编号在推送前整理历史时变过，对照见 `results/README.md`。
+Status (2026-12-29): `core/`, all tests, the kernels, `analysis/` and `model/` have passed code review, and the conclusions have passed conclusion review; `docs/review-log.md` has the records. The valid formal results are those of the second round (from `results/20261229-091556` on, commit `ef2064a`), listed in section 10 of `docs/results.md`. The first round (`20261229-051920` to `20261229-064356`) and `20261229-020536_mac18-1_framework-check` have been replaced; they stay on this machine only and are not in git. Commit ids changed when the history was tidied up before the push; `results/README.md` has the old and the new ones.
 
-## 结果与文档
+## Results and documents
 
-- `results/` 只增不改；重跑就产生新的运行目录。
-- 结果文件和文档里不得出现主机名、用户名、序列号、邮箱和绝对路径。
-- 文档里引用本项目的数字，要么能追溯到 `results/` 里的某次运行（写出运行目录名），要么注明日期和来源（如"试验阶段"、"搭框架时的探查"）。
-- 改变结果字段的含义时，把 `core/core.h` 的 `M6_SCHEMA` 加一，并更新 `docs/framework.md` 第 6 节。
-- 新查到的资料登记到 `docs/references/README.md`；第三方 PDF 只留本机，不进 git。
-- 阶段状态有变化、待决事项有了结论，就更新 `docs/plan.md`。
+- `results/` is append-only; running again creates a new directory.
+- Result files and documents must not contain host name, user name, serial number, email address or absolute paths.
+- Numbers of this project that are quoted in a document must either be traceable to a run in `results/` (with the name of its directory) or carry their date and origin (such as "pilot phase" or "probe while building the framework").
+- When the meaning of a result field changes, increase `M6_SCHEMA` in `core/core.h` by one and update section 6 of `docs/framework.md`.
+- New references go into `docs/references/README.md`; third-party PDFs stay on this machine and out of git.
+- When the state of a stage changes or a pending decision is made, update `docs/plan.md`.
 
-## 代码约定
+## Code conventions
 
-- C11 加生成的汇编；Python 只用标准库，并兼容 3.9；构建只用 Makefile。不引入第三方依赖或别的构建系统。
-- 与操作系统相关的代码只放在 `core/platform_darwin.c`。
-- 编译保持无警告（`-Wall -Wextra`）。
+- C11 and generated assembly; Python with the standard library only, compatible with 3.9; the Makefile is the only build system. No third-party dependencies and no other build systems.
+- Code that depends on the operating system lives only in `core/platform_darwin.c`.
+- Compilation stays free of warnings (`-Wall -Wextra`).

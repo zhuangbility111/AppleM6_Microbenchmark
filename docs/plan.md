@@ -1,185 +1,185 @@
-# 项目计划
+# Project plan
 
-更新日期：2026-12-29。项目目标和范围见根目录 `README.md`。
+Updated: 2026-12-29. The goal and scope of the project are in `README.md` in the root directory.
 
-每个阶段开始前，先在对话里列出这一阶段要加的测试清单，确认之后再动手；每个阶段结束时更新本文件的"状态"。
+Before each stage begins, the tests it will add are listed in the conversation, and work starts only after the list has been confirmed; at the end of each stage, the "Status" in this file is updated.
 
-测试按批推进。每一批的流程（依据 `CLAUDE.md` 的"Review 与印证"）：确认测试清单 → 写测试并试跑 → 代码 review → 正式运行 → 印证 → 结论 review → 写进参数表和 `docs/notes/`。
+Tests are made in batches. The steps for every batch (following "Review and corroboration" in `CLAUDE.md`): confirm the list of tests → write the tests and do trial runs → code review → formal run → corroboration → conclusion review → enter the results in the parameter table and `docs/notes/`.
 
-## 阶段总览
+## Overview of the stages
 
-| 阶段 | 内容 | 状态 |
+| Stage | Content | Status |
 |---|---|---|
-| 0 | 框架：放置与校验、计时、生成器、运行器、结果格式 | 完成（2026-12-29），已过代码 review |
-| 1 | 核内参数（`incore/`），含 SME 单元 | 完成（2026-12-29），结果见 `docs/results.md` 第 2、3、5 节 |
-| 2 | 内存层级参数（`memory/`），含多线程测量的框架扩展 | 完成（2026-12-29），第 4、6 节 |
-| 3 | HPC kernel（`kernels/`） | 完成（2026-12-29），第 7 节；手写的 207 个结果里有 31 个各次启动不一致，多在 L2 和内存里，已标出 |
-| 4 | 模型与验证（`model/`） | 完成（2026-12-29），第 7 节；L1 内仍超过 10% 的几个有说明或列为未解问题 |
-| 5 | 扩展：PMU 事件、能耗 | 能耗完成；PMU 事件取决于待决事项 2 |
+| 0 | Framework: placement and checking, timing, generator, runner, result format | Finished (2026-12-29), has passed code review |
+| 1 | In-core parameters (`incore/`), including the SME unit | Finished (2026-12-29), results in sections 2, 3 and 5 of `docs/results.md` |
+| 2 | Parameters of the memory hierarchy (`memory/`), including the extension of the framework for measurements with several threads | Finished (2026-12-29), sections 4 and 6 |
+| 3 | HPC kernels (`kernels/`) | Finished (2026-12-29), section 7; of the 207 results of hand-written kernels, 31 do not agree between invocations, most of them in L2 and in memory; they are marked |
+| 4 | Model and validation (`model/`) | Finished (2026-12-29), section 7; the few kernels in L1 that are still off by more than 10% are explained or listed as open questions |
+| 5 | Extensions: PMU events, energy | Energy finished; PMU events cannot be counted on this system, see decision 2 |
 
-变更记录（均为 2026-12-29）：
+Changes (all on 2026-12-29):
 
-- 按讨论把 SME 从阶段 5 提前到阶段 1（1e）和阶段 3（GEMM 的 SME 版本）。
-- 阶段 1 写明要测的指令清单，补上"单元归属"。
-- 定下 review 规则之后：阶段 0 增加收尾事项，阶段 1 的完成标准改为与印证规则一致。
-- 用户授权按计划连续做完各阶段，不再逐批确认测试清单；使用 sudo 和 `git push` 除外。
-- 正式运行做了两轮。第一轮（提交 `d314938`）的结论 review 查出几处测的不是想测的东西，框架加上预热和打乱次序、改了一批测试之后全部重测（提交 `ef2064a`）；`docs/results.md` 只用第二轮。
+- As discussed, SME was brought forward from stage 5 to stage 1 (1e) and stage 3 (SME version of GEMM).
+- Stage 1 now names the instructions to be measured, and "unit assignment" was added.
+- After the review rules had been set, stage 0 got closing items, and the completion criteria of stage 1 were brought in line with the corroboration rules.
+- The user authorized working through all stages of the plan in one go, without confirming the list of tests for every batch; using sudo and `git push` are excepted.
+- There were two rounds of formal runs. The conclusion review of the first round (commit `d314938`) found several places where the tests did not measure what they were meant to. After the framework had got a warm-up and a shuffled order and a number of tests had been changed, everything was measured again (commit `ef2064a`); `docs/results.md` uses only the second round.
 
-阶段 1–3 的测试可以交叉推进（例如测完 load/store 单元就先加 triad），但模型验证（阶段 4）要等对应的参数和 kernel 都有了正式结果。印证规则要求的"kernel 层面的验证"就靠这种交叉：一批参数测完，随即加上用到它们的、数据在 L1 内的 kernel。
+The tests of stages 1–3 may be interleaved (for example, triad can be added as soon as the load/store units have been measured), but validating the model (stage 4) has to wait until the parameters and kernels concerned have formal results. The "check at the level of a kernel" that the corroboration rules require relies on this interleaving: as soon as a batch of parameters has been measured, kernels that use them, with data in L1, are added.
 
-## 阶段 0：框架
+## Stage 0: framework
 
-已做（2026-12-29）：
+Done (2026-12-29):
 
-- 三档核心的放置策略，以及基于线程计数器的逐样本校验。
-- 两个计时后端：`counters`（默认）和 `refchain`（后备）。
-- 汇编测试生成器、统一的测试声明、运行器、结果与环境记录、汇总脚本。
-- 全流程跑通：三个测试在三档上的结果与试验阶段一致。这次运行（`20261229-020536_mac18-1_framework-check`）早于 review 规则，不是正式结果，没有放进仓库。
+- Placement policies for the three tiers, and a check of every sample based on the thread counters.
+- Two timing backends: `counters` (default) and `refchain` (fallback).
+- Generator for assembly tests, uniform test declarations, runner, records of results and environment, summary script.
+- The whole process works from end to end: the results of three tests on the three tiers agree with the pilot phase. This run (`20261229-020536_mac18-1_framework-check`) is older than the review rules; it is not a formal result and is not in the repository.
 
-收尾（已做，2026-12-29）：
+Closing items (done, 2026-12-29):
 
-- 框架自测 `make check`，内容见 `docs/framework.md` 第 5 节；`core/run.py` 在正式运行前自动跑。
-- 校准每一步取几次运行里最短的一次，不再被一次扰动带偏。
-- 首次代码 review 及复查，见 `docs/review-log.md`。review 之后框架增加：旁边的参考链、指令数核对、每档启动 5 次再合并、独占整机的锁、多线程测量、能耗测量。
+- Self-check of the framework, `make check`, described in section 5 of `docs/framework.md`; `core/run.py` runs it automatically before a formal run.
+- Every step of the calibration takes the shortest of several runs, so that a single disturbance no longer throws it off.
+- First code review and re-review, see `docs/review-log.md`. After the review the framework gained: a reference chain beside the tests, a check of the instruction count, 5 invocations per tier that are then combined, a lock that reserves the whole machine, measurements with several threads, and energy measurements.
 
-## 阶段 1：核内参数
+## Stage 1: in-core parameters
 
-每一项都先写清它解释哪个 kernel 的什么行为。清单是初步的，每一批开工前确认。
+Every item starts with a statement of which behavior of which kernel it explains. The list is preliminary and is confirmed before work on each batch starts.
 
-阶段 1 的主体是指令的**延迟**（一条相依链，`_lat`）和**每周期条数**（互不相依的同类指令，`_ind`），三档核心各测一遍，并由此得到各类执行单元的个数。要测的是 HPC kernel 会用到的指令形式，不是覆盖整个指令集的完整表：
+The main part of stage 1 is the **latency** of instructions (one dependent chain, `_lat`) and the **instructions per cycle** (instructions of the same kind that do not depend on each other, `_ind`), measured on each of the three tiers; the number of execution units of every kind follows from these. What is measured are the forms of instructions that HPC kernels use, not a complete table of the whole instruction set:
 
-| 小节 | 类别 | 指令 | 测什么 |
+| Section | Kind | Instructions | What is measured |
 |---|---|---|---|
-| 1a | 整数 | `add`/`sub`、逻辑、移位、带移位的 `add`（下标缩放）、`mul`/`madd`、`csel`、`sxtw` | 延迟、每周期条数 |
-| 1a | 分支 | 循环末尾的比较并跳转 | 每周期条数 |
-| 1b | load | `ldr`（64/128 位）、`ldp`、`ldrsw`、带变址和缩放的寻址、后变址 | 每周期条数、load-to-use 延迟 |
-| 1b | store | `str`、`stp`（64/128 位） | 每周期条数、store-to-load 转发延迟 |
-| 1c | 标量浮点 | `fadd`/`fsub`、`fmul`、`fmadd`、`fdiv`、`fsqrt`、`fabs`/`fneg`、`fmax`/`fmin`、`fcmp`+`fcsel`、`scvtf`/`fcvtzs`、`fmov` | 延迟、每周期条数 |
-| 1c | NEON | 上述的向量形式、`fmla`、`faddp`（归约收尾）、`dup`、`tbl`/`zip`/`ext`（重排）、比较与 `bsl` | 延迟、每周期条数 |
-| 1e | SME | 见 1e | 延迟、每周期条数 |
+| 1a | Integer | `add`/`sub`, logic, shifts, `add` with a shift (index scaling), `mul`/`madd`, `csel`, `sxtw` | Latency, instructions per cycle |
+| 1a | Branches | Compare and branch at the end of a loop | Instructions per cycle |
+| 1b | Loads | `ldr` (64/128 bits), `ldp`, `ldrsw`, addressing with an index and scaling, post-index | Instructions per cycle, load-to-use latency |
+| 1b | Stores | `str`, `stp` (64/128 bits) | Instructions per cycle, store-to-load forwarding latency |
+| 1c | Scalar floating point | `fadd`/`fsub`, `fmul`, `fmadd`, `fdiv`, `fsqrt`, `fabs`/`fneg`, `fmax`/`fmin`, `fcmp`+`fcsel`, `scvtf`/`fcvtzs`, `fmov` | Latency, instructions per cycle |
+| 1c | NEON | The vector forms of the above, `fmla`, `faddp` (last step of a reduction), `dup`, `tbl`/`zip`/`ext` (rearranging elements), compares and `bsl` | Latency, instructions per cycle |
+| 1e | SME | See 1e | Latency, instructions per cycle |
 
-逐条指令之外，建模还需要三样：
+Besides the individual instructions, the model needs three more things:
 
-- **单元归属**：两类指令混在一起时每周期总共能做多少条，用来判断它们是否共用执行单元（例如浮点加与浮点乘，load 与 store）。没有它，就无法把"每类各自的条数"合成一个循环的吞吐下限。
-- **多输入指令各输入的延迟**：`fmadd`/`fmla` 经加数的链和经乘数的链分开测。
-- **累加器扫描**：`fmla` 用 K 条链，K 从 1 到 22，直接对应 reduction 类 kernel 需要多少个累加器。
+- **Unit assignment**: how many instructions per cycle two kinds reach in total when they are mixed, to tell whether they share execution units (for example floating-point add and multiply, or load and store). Without it, the "numbers for each kind alone" cannot be combined into the lower bound that throughput sets for the time of a loop.
+- **Latency from every input of instructions with several inputs**: for `fmadd`/`fmla`, the chain through the addend and the chain through a factor are measured separately.
+- **Accumulator sweep**: `fmla` in K chains, K from 1 to 22; this shows directly how many accumulators a reduction kernel needs.
 
-各小节的补充说明：
+Notes on the individual sections:
 
-**1a 前端与整数**
+**1a Front end and integer**
 
-- 管线宽度（已有）。
-- 整数 ALU 个数：除独立指令外，再用"供给受限"变体区分"单元不够"和"前端供不上"。S 档的个数是遗留问题。
-- 短循环的代价：每周期能执行几个"跳转成立"的分支，决定循环体很短的 kernel（少累加器的 dot、短行 SpMV）的上限。
-- 整数乘法、`sxtw`、带移位的 `add` 出现在下标计算里（如 CSR 的 32 位列下标），对浮点 kernel 很少成为瓶颈，优先级低。
+- Pipeline width (already available).
+- Number of integer ALUs: besides independent instructions, the "supply-limited" variants are used to tell "not enough units" from "the front end cannot keep up". The number on S is still an open question.
+- Cost of short loops: how many taken branches can be executed per cycle sets the upper limit for kernels with a very short loop body (dot with few accumulators, SpMV with short rows).
+- Integer multiplication, `sxtw` and `add` with a shift occur in index arithmetic (such as the 32-bit column indices of CSR); they are rarely the bottleneck of a floating-point kernel, so their priority is low.
 
-**1b load / store**
+**1b Load / store**
 
-- 每周期 load 数已有 128 位的；load-to-use 延迟已有基本寻址形式的。
-- store-to-load 转发延迟：原地更新类 kernel（Gauss-Seidel、前缀和）的循环相依路径。
-- load 值预测对相依 load 链的影响：试验阶段观察到 S、P 档有，E 档没有。它使"指针追逐"类测量失真，也影响间接寻址 kernel。
+- Loads per cycle are already available for 128 bits, load-to-use latency for the basic form of addressing.
+- Store-to-load forwarding latency: the loop-carried path of kernels with in-place updates (Gauss-Seidel, prefix sums).
+- Effect of load value prediction on chains of dependent loads: the pilot phase observed it on S and P, but not on E. It distorts measurements of the "pointer chasing" kind and also affects kernels with indirect addressing.
 
-**1c 浮点与 NEON**
+**1c Floating point and NEON**
 
-- 标量与 128 位向量都测。
-- 遗留问题：链延迟为什么不是整数；K 小的点积为什么比链延迟算出来的快。
+- Both scalars and 128-bit vectors are measured.
+- Open questions: why the latencies of chains are not whole numbers; why the dot product with small K is faster than the latency of the chain allows.
 
-**1d 乱序窗口**
+**1d Out-of-order window**
 
-- ROB 容量、整数与浮点物理寄存器数、调度器容量、load/store 队列容量。
-- 测法：两个长延迟操作之间插入 N 条填充指令，找出两者不再重叠执行的 N（jiegec、Henry Wong 的做法）。
-- 用途：决定间接访问 kernel（SpMV、gather）能同时在途多少次缓存缺失，即内存级并行度。
+- ROB capacity, number of physical integer and floating-point registers, scheduler capacity, capacity of the load/store queues.
+- Method: insert N filler instructions between two operations with a long latency and find the N at which the two no longer overlap (the approach of jiegec and Henry Wong).
+- Use: it decides how many cache misses a kernel with indirect accesses (SpMV, gather) can have in flight at the same time, that is, the memory-level parallelism.
 
-**1e SME 单元**
+**1e SME unit**
 
-- 进入、退出流式模式的代价（`smstart`/`smstop`）：决定数据规模小的 kernel 用 SME 是否划算。
-- 外积累加 `fmopa` 的延迟和每周期条数，FP32 与 FP64：GEMM 类 kernel 的峰值。
-- 流式模式下 512 位向量的 `fmla`、load、store 的每周期条数与延迟：流式模式下的 dot、axpy。
-- ZA 的读写速度：GEMM 把结果块写回内存的代价。
-- 三档核心上各自的表现。
-- 多个线程同时使用 SME 时的总吞吐（是否共用单元）：等阶段 2 的多线程扩展完成后测。
+- Cost of entering and leaving streaming mode (`smstart`/`smstop`): decides whether SME pays off for kernels on small data.
+- Latency and instructions per cycle of `fmopa`, the outer product with accumulation, for FP32 and FP64: the peak of GEMM-like kernels.
+- Instructions per cycle and latency of `fmla`, load and store with 512-bit vectors in streaming mode: dot and axpy in streaming mode.
+- Speed of reading and writing ZA: the cost for GEMM of writing the result block back to memory.
+- How each of the three tiers behaves.
+- Total throughput when several threads use SME at the same time (whether they share a unit): to be measured once the multithreading extension of stage 2 is finished.
 
-工具链：本机 clang 14 可以汇编 SME1 的常用指令（2026-12-29 已验证：流式模式切换、流式模式下的 load / `fmla` / store、FP32 与 FP64 的 `fmopa`、ZA 读写；在汇编文件里写 `.arch armv9-a+sme+sme-f64` 即可），所以上面各项现在就能做。SME2 特有的指令（多向量形式等）汇编不了，见待决事项 1。
+Toolchain: clang 14 on this machine can assemble the common SME1 instructions (verified on 2026-12-29: switching streaming mode, load / `fmla` / store in streaming mode, `fmopa` for FP32 and FP64, reading and writing ZA; it only takes `.arch armv9-a+sme+sme-f64` in the assembly file), so all of the items above can be done now. It cannot assemble instructions specific to SME2 (multi-vector forms and so on), see pending decision 1.
 
-完成标准：
+Completion criteria:
 
-- 每档一张参数表。表里的每个参数：出自经过代码 review 的测试，`status` 为 `ok`，至少两次独立运行一致；并且有印证（两种独立测法一致，或一种测法加 kernel 层面的验证），没有印证的标"未印证"。
-- 每一批结果写成结论之前做过结论 review。
-- 与公开资料（极客湾的定性描述、jiegec 的 M4 数据）不一致的地方有解释，或者明确列为未解问题。
-- `docs/notes/2026-12-29-pilot.md` 里的遗留问题逐条有结论或后续安排。
+- One parameter table per tier. Every parameter in it comes from a test that has passed code review, has the `status` `ok` and agrees in at least two independent runs; it is also corroborated (two independent ways of measuring agree, or one way plus a check at the level of a kernel). Parameters without corroboration are marked "uncorroborated".
+- Every batch of results has been through a conclusion review before it is written up as conclusions.
+- Disagreements with published data (the qualitative description by Geekerwan, the M4 data of jiegec) are explained or explicitly listed as open questions.
+- Each of the open questions in `docs/notes/2026-12-29-pilot.md` has an answer or a plan for what comes next.
 
-## 阶段 2：内存层级参数
+## Stage 2: parameters of the memory hierarchy
 
-**框架扩展（先做）**
+**Extension of the framework (to be done first)**
 
-- 多线程测量：N 个线程同时跑同一个 kernel，逐线程校验档位，记录每个线程所在的档。带宽饱和、S+P+E 混合扩展都依赖它。
-- 以时间为单位的指标（GB/s）。E 档要用 `fill` 模式保证频率。
+- Measurements with several threads: N threads run the same kernel at the same time; the tier is checked for every thread, and the tier each thread is on is recorded. Bandwidth saturation and mixed S+P+E scaling both depend on this.
+- Quantities in units of time (GB/s). On E these need `fill` mode to guarantee the clock.
 
-**测试**
+**Tests**
 
-- 各级缓存的 load-to-use 延迟：随机指针环，环的大小从 L1 内扫到内存。
-- 各级的带宽：只读、只写、复制、triad，数组大小从 L1 内扫到内存；单线程每档各测。
-- 硬件预取：步长、流的条数、跨 16 KB 页边界时的行为。
-- 写分配：普通 store、`dc zva`、非时序 store 的差别，即 triad 实际搬运的字节数。
-- TLB：16 KB 页下一级、二级 TLB 的覆盖范围与缺失代价。
-- 多线程带宽饱和：线程数从 1 到 12，观察 S、P、E 依次加入时的总带宽。
+- Load-to-use latency of every cache level: random pointer rings, their size swept from within L1 to memory.
+- Bandwidth of every level: read only, write only, copy, triad, the array size swept from within L1 to memory; one thread, measured on every tier.
+- Hardware prefetching: stride, number of streams, behavior across 16 KB page boundaries.
+- Write allocation: how ordinary stores, `dc zva` and non-temporal stores differ, that is, how many bytes triad really moves.
+- TLB: reach of the first-level and second-level TLB with 16 KB pages, and the cost of a miss.
+- Bandwidth saturation with several threads: from 1 to 12 threads, observing the total bandwidth as S, P and E join in turn.
 
-完成标准：每档一张"各级缓存的延迟与带宽"表，一条"带宽随线程数"的曲线；与 Macworld、QuantEcon、Bergach 的公开数据点的差异有解释。
+Completion criteria: for every tier one table "latency and bandwidth of every cache level", and one curve "bandwidth against number of threads"; differences from the data points published by Macworld, QuantEcon and Bergach are explained.
 
-## 阶段 3：HPC kernel
+## Stage 3: HPC kernels
 
-候选：
+Candidates:
 
-- reduction：sum、dot。
-- 流式：axpy、STREAM 的 copy/scale/add/triad。
-- stencil：二维五点、三维七点 Jacobi。
-- SpMV：CSR，行长短的和行长长的矩阵各一。
-- 小矩阵 GEMM：数据在 L1、L2 内；NEON 版和 SME 版各一。
+- Reductions: sum, dot.
+- Streaming: axpy, and copy/scale/add/triad of STREAM.
+- Stencils: two-dimensional five-point and three-dimensional seven-point Jacobi.
+- SpMV: CSR, one matrix with short rows and one with long rows.
+- GEMM on small matrices: data within L1 and L2; one NEON version and one SME version.
 
-每个 kernel 至少两个实现：手写（汇编或 NEON intrinsics，保证指令序列已知）和编译器生成（`clang -O3`，记录编译器版本与选项）。先在各档上测单线程，数据规模覆盖 L1、L2 和内存；多线程在阶段 2 的扩展完成后测。
+Every kernel has at least two implementations: a hand-written one (assembly or NEON intrinsics, so that the instruction sequence is known) and one generated by the compiler (`clang -O3`, with the compiler version and options recorded). One thread is measured first, on every tier and with data sizes that cover L1, L2 and memory; several threads are measured once the extension of stage 2 is finished.
 
-完成标准：每个 kernel 在每档、每个数据规模上有 `ok` 的结果，手写版本的 `instr_per_iter` 与源码相符。
+Completion criteria: every kernel has a result that is `ok` on every tier and for every data size, and the `instr_per_iter` of the hand-written versions matches the source code.
 
-## 阶段 4：模型与验证
+## Stage 4: model and validation
 
-- 机器文件：由阶段 1、2 的正式结果生成每档一份参数文件（宽度、各类单元数、延迟、每周期 load/store 数、各级缓存延迟与带宽）。
-- 核内预测：每次迭代的周期数 = max（按各类单元算的吞吐下限，循环相依路径的延迟，按宽度算的前端下限）。
-- 内存部分：按 ECM 模型的思路，把数据在各级缓存之间的传输时间加进去。
-- 对照：每个 kernel、每档、每个数据规模，预测值对实测值。
+- Machine file: one parameter file per tier, generated from the formal results of stages 1 and 2 (width, number of units of every kind, latencies, loads/stores per cycle, latency and bandwidth of every cache level).
+- In-core prediction: cycles per iteration = max(lower bound from the throughput of every kind of unit, latency of the loop-carried path, lower bound of the front end from the width).
+- Memory part: following the idea of the ECM model, the time to transfer the data between the cache levels is added.
+- Comparison: predicted against measured value, for every kernel, every tier and every data size.
 
-完成标准：数据在 L1 内的 kernel 预测误差在 10% 以内；超出的逐个给出原因，或列为未解问题。可选产出：三档核心的 OSACA 机器模型。
+Completion criteria: for kernels with data in L1 the prediction error is within 10%; for each one that exceeds this, the reason is given or it is listed as an open question. Optional product: OSACA machine models of the three tiers.
 
-## 阶段 5：扩展
+## Stage 5: extensions
 
-| 项目 | 用途 | 前置条件 |
+| Item | Use | Prerequisites |
 |---|---|---|
-| PMU 事件（缓存缺失、分支误预测等） | 解释模型与实测的偏差；验证预取、TLB 的推断 | 用私有 kpc 接口，需要 root（待决事项 2） |
-| 能耗 | GFLOPS/W | 线程计数器里有能量字段，免 root，但更新粒度粗；要先验证它在长时间区间上是否可靠 |
+| PMU events (cache misses, branch mispredictions and so on) | Explain deviations between model and measurement; verify the inferences about prefetching and the TLB | Uses the private kpc interface, needs root; macOS 27 refuses all events (decision 2) |
+| Energy | GFLOPS/W | The thread counters have an energy field that needs no root, but it is updated at coarse intervals; whether it is reliable over long intervals has to be verified first |
 
-## 可以接着做的
+## Possible next steps
 
-都不影响现有结论，改了测试的要先过代码 review，再补一小段正式运行：
+None of these affects the existing conclusions. Those that change tests have to pass code review first and then need a short additional formal run:
 
-- `incore/window.gen.py` 的 store 填充换成不会合并的（E 档现在测到的是两条合一的数，见对照实验 19）。
-- `memory.latency.stride_*` 加上更多步长，如 12、24、48（对照实验 20）。
-- 内存里的 NEON dot 补测多线程，给流式模式的 dot 作对照。
-- 编译器版本的 kernel 反汇编后喂给模型，作为没有参与设计的检验。
-- 一个线程用 SME、其余线程用 NEON 做矩阵乘，看两边能不能相加。现在的框架只能让全部线程跑同一个 kernel，要先扩展。
+- Replace the store filler in `incore/window.gen.py` with stores that do not merge (what is measured on E now is the number with two merged into one, see control experiment 19).
+- Add more strides to `memory.latency.stride_*`, such as 12, 24 and 48 (control experiment 20).
+- Measure the NEON dot in memory with several threads as well, as a comparison for the streaming-mode dot.
+- Disassemble the compiled versions of the kernels and feed them to the model, as a test on code that played no part in its design.
+- Matrix multiplication with SME on one thread and NEON on the others, to see whether the two add up. At present the framework can only run the same kernel on all threads and has to be extended first.
 
-## 待你决定的事项
+## Decisions, pending and made
 
-1. ~~SME2 特有指令怎么汇编。~~ 已定（2026-12-29）：经 Homebrew 安装了 LLVM 23.1.8，只用于 `sme*.gen.py` 和 kernel 的第二份编译；系统自带的 clang 不动。
-2. **是否允许用 sudo 跑 PMU 后端。** 只影响阶段 5 的 PMU 事件部分：缓存缺失和误预测的次数现在都是从时间推断的，有了计数就能直接核对。
-3. **文档语言。** 现在文档用中文，代码、注释和结果字段用英文。如果项目要给不读中文的人看，文档可以改成英文。
-4. **第三方 PDF 是否进 git。** 现在不进，只登记在 `docs/references/README.md`。
-5. ~~提交。~~ 已定（2026-12-29）：代码 review 通过后在本地提交，不 push；正式运行只在已提交、干净的工作区上做。 首次 push 到 GitHub 经用户同意（2026-12-29）；以后每次 push 仍要先得到同意。
-6. **是否做一次埋错试验。** 在项目的副本里故意埋入几处错误，交给不知情的 reviewer，看它能找出几处，用来估计"review 没发现问题"有多可信。可选，代价是多一次 agent 运行。
+1. ~~How to assemble instructions specific to SME2.~~ Decided (2026-12-29): LLVM 23.1.8 was installed through Homebrew and is used only for `sme*.gen.py` and the second compilation of the kernels; the clang that comes with the system is left as it is.
+2. ~~Whether sudo may be used to run the PMU backend.~~ Tried on 2026-12-29 with the user's consent: macOS 27 hands the counters to root but refuses every event, so that cache misses and mispredictions stay inferred from times (control experiment 23). Lowering the security settings of the system for this is not an option. Not tried: the CPU counters of Instruments, which need a full Xcode.
+3. ~~Language of the documents.~~ Decided (2026-12-29): all documents are in English, like the code, the comments and the result fields.
+4. **Whether third-party PDFs go into git.** They do not now; they are only listed in `docs/references/README.md`.
+5. ~~Commits.~~ Decided (2026-12-29): commit locally after a code review has passed, without pushing; formal runs happen only on a committed, clean working tree. The first push to GitHub was made with the user's consent (2026-12-29); every later push still needs consent first.
+6. **Whether to do a trial with planted errors.** Plant a few errors in a copy of the project on purpose, hand it to a reviewer that has not been told, and see how many of them it finds, to estimate how far "the review found no problems" can be trusted. Optional; the cost is one more agent run.
 
-## 风险与对策
+## Risks and countermeasures
 
-| 风险 | 对策 |
+| Risk | Countermeasure |
 |---|---|
-| `thread_selfcounts` 没有公开头文件，系统升级后行为可能变 | 每次运行自检；不通过就不运行，可以改用 `--backend refchain`；结果里记录用的是哪个后端和系统版本 |
-| 机器上的其它负载干扰测量，E 档尤其明显 | 逐样本剔除受扰动的运行；`env.json` 记录负载；正式测量前关掉不必要的程序 |
-| 系统升级改变调度行为，放置策略失效 | 档位校验按计数器逐样本进行，放置失效表现为有效样本不足，不会混进错误数据 |
-| 只有一台机器 | 结论限定为这一台 `Mac18,1` 和这个系统版本；结果里带机型与系统版本 |
+| `thread_selfcounts` has no public header, so its behavior may change with a system upgrade | Self-check in every run; if it does not pass, nothing is run, and `--backend refchain` can be used instead; the results record which backend was used and the system version |
+| Other load on the machine disturbs the measurements, most noticeably on E | Disturbed runs are rejected sample by sample; `env.json` records the load; unnecessary programs are closed before formal measurements |
+| A system upgrade changes the scheduling, and the placement policies stop working | The tier is checked with the counters for every sample; when placement fails, there are too few valid samples, but wrong data does not get mixed in |
+| There is only one machine | The conclusions are limited to this one `Mac18,1` and this system version; the results carry the model and the system version |

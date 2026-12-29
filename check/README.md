@@ -1,10 +1,10 @@
-# check：框架自测
+# check: self-check of the framework
 
-`make check` 检查答案事先已知的事，三档各跑一遍；`core/run.py` 在每次正式运行前自动运行它。检查了什么见 `docs/framework.md` 第 5 节。
+`make check` checks things whose answer is known beforehand, once on each of the three tiers; `core/run.py` runs it automatically before every formal run. For what is checked, see `docs/framework.md`, section 5.
 
-| 文件 | 内容 |
+| File | Contents |
 |---|---|
-| `m6check.c`、`kernels.s` | 测量核心：已知代价的 kernel、必须被剔除的干扰 |
-| `test_m6gen.py` | 汇编生成器的规则与输出 |
-| `test_summarize.py` | 结果的合并与汇总 |
-| `test_model.py` | 模型：SpMV 行的模拟、指令的归类与计数 |
+| `m6check.c`, `kernels.s` | the measurement core: kernels of known cost, and disturbances that must be rejected |
+| `test_m6gen.py` | rules and output of the assembly generator |
+| `test_summarize.py` | combining and summarizing results |
+| `test_model.py` | the model: simulation of the rows of SpMV, classification and counting of instructions |
