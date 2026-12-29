@@ -1,0 +1,2232 @@
+{
+ "parameters_from": [
+  "20261229-101558_mac18-1_incore",
+  "20261229-101936_mac18-1_sme",
+  "20261229-110752_mac18-1_window",
+  "20261229-091556_mac18-1_memory"
+ ],
+ "kernels_from": [
+  "20261229-100122_mac18-1_kernels-l1",
+  "20261229-100319_mac18-1_kernels-far"
+ ],
+ "kernels": [
+  {
+   "tier": "S",
+   "kernel": "kernels.gemm.neon_8x4_l1",
+   "level": "l1",
+   "predicted": 15.9837,
+   "measured": 14.70188,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.gemm.neon_8x4_l2",
+   "level": "l2",
+   "predicted": 15.9837,
+   "measured": 15.00684,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.gemm.neon_8x5_l1",
+   "level": "l1",
+   "predicted": 15.99994,
+   "measured": 15.99102,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.gemm.neon_8x5_l2",
+   "level": "l2",
+   "predicted": 15.99994,
+   "measured": 15.98872,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.gemm.neon_8x6_l1",
+   "level": "l1",
+   "predicted": 15.61719,
+   "measured": 15.70746,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "fma_accumulators[24]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.gemm.neon_8x6_l2",
+   "level": "l2",
+   "predicted": 15.61719,
+   "measured": 15.70169,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "fma_accumulators[24]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smegemm.double_16x16_l1",
+   "level": "l1",
+   "predicted": 113.7773,
+   "measured": 116.6072,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smegemm.double_16x16_l2",
+   "level": "l2",
+   "predicted": 113.7773,
+   "measured": 116.60706,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smegemm.double_16x16_far_l2",
+   "level": "l2",
+   "predicted": 113.7773,
+   "measured": 116.60625,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smegemm.double_16x16_deep_l2",
+   "level": "l2",
+   "predicted": 124.12107,
+   "measured": 124.94409,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smegemm.float_32x32_l1",
+   "level": "l1",
+   "predicted": 409.59689,
+   "measured": 420.75854,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smegemm.float_32x32_l2",
+   "level": "l2",
+   "predicted": 409.59689,
+   "measured": 417.85407,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smegemm.float_32x32_far_l2",
+   "level": "l2",
+   "predicted": 409.59689,
+   "measured": 350.99296,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smegemm.float_32x32_deep_l2",
+   "level": "l2",
+   "predicted": 481.88128,
+   "measured": 484.63701,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smevector.dot_l1",
+   "level": "l1",
+   "predicted": 15.99882,
+   "measured": 15.24492,
+   "steady": true,
+   "limited_by": "sme loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smevector.triad_l1",
+   "level": "l1",
+   "predicted": 6.76309,
+   "measured": 6.87635,
+   "steady": true,
+   "limited_by": "sme loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smevector.dot_l2",
+   "level": "l2",
+   "predicted": 15.81878,
+   "measured": 15.25055,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smevector.triad_l2",
+   "level": "l2",
+   "predicted": 6.36975,
+   "measured": 6.77837,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smevector.triad_nt_l2",
+   "level": "l2",
+   "predicted": 3.67366,
+   "measured": 4.949,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[sme_write_nt_l2]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smevector.dot_mem",
+   "level": "mem",
+   "predicted": 2.07208,
+   "measured": 2.04945,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[sme_read_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smevector.triad_mem",
+   "level": "mem",
+   "predicted": 0.81632,
+   "measured": 0.94953,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[sme_read_mem]",
+    "costs[sme_write_new_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.smevector.triad_nt_mem",
+   "level": "mem",
+   "predicted": 1.1618,
+   "measured": 0.74883,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[sme_read_mem]",
+    "costs[sme_write_nt_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_4_l1",
+   "level": "l1",
+   "predicted": 0.92308,
+   "measured": 0.89212,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_8_l1",
+   "level": "l1",
+   "predicted": 0.96,
+   "measured": 0.92974,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_16_l1",
+   "level": "l1",
+   "predicted": 0.84261,
+   "measured": 0.87433,
+   "steady": false,
+   "limited_by": "taken branches",
+   "doubtful_parameters": [
+    "row_end[16]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_l1",
+   "level": "l1",
+   "predicted": 0.86617,
+   "measured": 0.66804,
+   "steady": true,
+   "limited_by": "rows",
+   "doubtful_parameters": [
+    "fp_scheduler"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_random_l1",
+   "level": "l1",
+   "predicted": 0.73195,
+   "measured": 0.71063,
+   "steady": true,
+   "limited_by": "taken branches",
+   "doubtful_parameters": [
+    "row_end_random[64]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_by_2_l1",
+   "level": "l1",
+   "predicted": 0.99482,
+   "measured": 0.91488,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_by_4_l1",
+   "level": "l1",
+   "predicted": 0.99482,
+   "measured": 0.97008,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_8_l2",
+   "level": "l2",
+   "predicted": 0.37514,
+   "measured": 0.39397,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_l2",
+   "level": "l2",
+   "predicted": 0.38116,
+   "measured": 0.40058,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_random_l2",
+   "level": "l2",
+   "predicted": 0.37514,
+   "measured": 0.39365,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_by_2_l2",
+   "level": "l2",
+   "predicted": 0.38116,
+   "measured": 0.40183,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_by_4_l2",
+   "level": "l2",
+   "predicted": 0.38116,
+   "measured": 0.4037,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_8_mem",
+   "level": "mem",
+   "predicted": 0.11532,
+   "measured": 0.11143,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_mem",
+   "level": "mem",
+   "predicted": 0.11589,
+   "measured": 0.11506,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_random_mem",
+   "level": "mem",
+   "predicted": 0.11532,
+   "measured": 0.11196,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_by_2_mem",
+   "level": "mem",
+   "predicted": 0.11589,
+   "measured": 0.11461,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.spmv.rows_of_64_by_4_mem",
+   "level": "mem",
+   "predicted": 0.11589,
+   "measured": 0.11485,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.stencil.jacobi2d_l1",
+   "level": "l1",
+   "predicted": 1.61672,
+   "measured": 1.62711,
+   "steady": false,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.stencil.jacobi2d_l2",
+   "level": "l2",
+   "predicted": 1.51571,
+   "measured": 1.46566,
+   "steady": false,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.stencil.jacobi2d_mem",
+   "level": "mem",
+   "predicted": 1.49798,
+   "measured": 1.44477,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.stencil.jacobi3d_l1",
+   "level": "l1",
+   "predicted": 0.83967,
+   "measured": 0.84245,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.stencil.jacobi3d_l2",
+   "level": "l2",
+   "predicted": 0.81158,
+   "measured": 0.70689,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.stencil.jacobi3d_mem",
+   "level": "mem",
+   "predicted": 0.75619,
+   "measured": 0.76985,
+   "steady": false,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_1_l1",
+   "level": "l1",
+   "predicted": 0.95519,
+   "measured": 0.84944,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_1_l1",
+   "level": "l1",
+   "predicted": 0.64645,
+   "measured": 0.6148,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_2_l1",
+   "level": "l1",
+   "predicted": 1.84059,
+   "measured": 1.71782,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_2_l1",
+   "level": "l1",
+   "predicted": 1.26059,
+   "measured": 1.21181,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_4_l1",
+   "level": "l1",
+   "predicted": 3.34926,
+   "measured": 2.73832,
+   "steady": false,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_4_l1",
+   "level": "l1",
+   "predicted": 2.35688,
+   "measured": 2.16358,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_8_l1",
+   "level": "l1",
+   "predicted": 5.2409,
+   "measured": 5.69635,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_8_l1",
+   "level": "l1",
+   "predicted": 2.9998,
+   "measured": 2.96676,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_12_l1",
+   "level": "l1",
+   "predicted": 5.9996,
+   "measured": 5.60089,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_12_l1",
+   "level": "l1",
+   "predicted": 2.9998,
+   "measured": 2.94175,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_16_l1",
+   "level": "l1",
+   "predicted": 5.9996,
+   "measured": 5.94842,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_16_l1",
+   "level": "l1",
+   "predicted": 2.9998,
+   "measured": 2.94125,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_20_l1",
+   "level": "l1",
+   "predicted": 5.9996,
+   "measured": 5.88253,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_20_l1",
+   "level": "l1",
+   "predicted": 2.9998,
+   "measured": 2.94125,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.axpy_l1",
+   "level": "l1",
+   "predicted": 2.66667,
+   "measured": 2.66671,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": [
+    "memory_ops"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.triad_l1",
+   "level": "l1",
+   "predicted": 2.66667,
+   "measured": 2.66668,
+   "steady": false,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": [
+    "memory_ops"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_16_l2",
+   "level": "l2",
+   "predicted": 3.49875,
+   "measured": 3.70239,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_16_l2",
+   "level": "l2",
+   "predicted": 1.85416,
+   "measured": 1.72044,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.axpy_l2",
+   "level": "l2",
+   "predicted": 1.40131,
+   "measured": 1.46383,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.triad_l2",
+   "level": "l2",
+   "predicted": 1.27025,
+   "measured": 1.25101,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.sum_16_mem",
+   "level": "mem",
+   "predicted": 2.79049,
+   "measured": 2.87816,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.dot_16_mem",
+   "level": "mem",
+   "predicted": 1.69019,
+   "measured": 1.68082,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.axpy_mem",
+   "level": "mem",
+   "predicted": 1.20963,
+   "measured": 1.33507,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_back_mem]"
+   ]
+  },
+  {
+   "tier": "S",
+   "kernel": "kernels.vector.triad_mem",
+   "level": "mem",
+   "predicted": 1.20251,
+   "measured": 1.191,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.gemm.neon_8x4_l1",
+   "level": "l1",
+   "predicted": 11.7299,
+   "measured": 11.77705,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "fma_accumulators[16]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.gemm.neon_8x4_l2",
+   "level": "l2",
+   "predicted": 11.7299,
+   "measured": 11.7097,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "fma_accumulators[16]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.gemm.neon_8x5_l1",
+   "level": "l1",
+   "predicted": 11.53785,
+   "measured": 11.78524,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "fma_accumulators[20]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.gemm.neon_8x5_l2",
+   "level": "l2",
+   "predicted": 11.53785,
+   "measured": 11.73345,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "fma_accumulators[20]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.gemm.neon_8x6_l1",
+   "level": "l1",
+   "predicted": 11.5783,
+   "measured": 11.50949,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.gemm.neon_8x6_l2",
+   "level": "l2",
+   "predicted": 11.5783,
+   "measured": 11.48368,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smegemm.double_16x16_l1",
+   "level": "l1",
+   "predicted": 113.77377,
+   "measured": 116.60366,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smegemm.double_16x16_l2",
+   "level": "l2",
+   "predicted": 113.77377,
+   "measured": 116.60285,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smegemm.double_16x16_far_l2",
+   "level": "l2",
+   "predicted": 113.77377,
+   "measured": 116.59972,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smegemm.double_16x16_deep_l2",
+   "level": "l2",
+   "predicted": 124.11731,
+   "measured": 124.93987,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smegemm.float_32x32_l1",
+   "level": "l1",
+   "predicted": 409.58386,
+   "measured": 420.74615,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smegemm.float_32x32_l2",
+   "level": "l2",
+   "predicted": 409.58386,
+   "measured": 417.78773,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smegemm.float_32x32_far_l2",
+   "level": "l2",
+   "predicted": 409.58386,
+   "measured": 329.72069,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smegemm.float_32x32_deep_l2",
+   "level": "l2",
+   "predicted": 481.86656,
+   "measured": 484.68634,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smevector.dot_l1",
+   "level": "l1",
+   "predicted": 15.99834,
+   "measured": 15.23617,
+   "steady": true,
+   "limited_by": "sme loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smevector.triad_l1",
+   "level": "l1",
+   "predicted": 6.76176,
+   "measured": 6.8737,
+   "steady": true,
+   "limited_by": "sme loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smevector.dot_l2",
+   "level": "l2",
+   "predicted": 15.80278,
+   "measured": 15.2536,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smevector.triad_l2",
+   "level": "l2",
+   "predicted": 6.36878,
+   "measured": 6.72599,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smevector.triad_nt_l2",
+   "level": "l2",
+   "predicted": 2.56932,
+   "measured": 4.21996,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[sme_write_nt_l2]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smevector.dot_mem",
+   "level": "mem",
+   "predicted": 2.06557,
+   "measured": 2.02878,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smevector.triad_mem",
+   "level": "mem",
+   "predicted": 0.82097,
+   "measured": 0.95187,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[sme_write_new_mem]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.smevector.triad_nt_mem",
+   "level": "mem",
+   "predicted": 1.15846,
+   "measured": 1.06374,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[sme_write_nt_mem]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_4_l1",
+   "level": "l1",
+   "predicted": 0.61538,
+   "measured": 0.59968,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_8_l1",
+   "level": "l1",
+   "predicted": 0.64,
+   "measured": 0.62344,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_16_l1",
+   "level": "l1",
+   "predicted": 0.65306,
+   "measured": 0.63589,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_l1",
+   "level": "l1",
+   "predicted": 0.50044,
+   "measured": 0.5094,
+   "steady": true,
+   "limited_by": "rows",
+   "doubtful_parameters": [
+    "fp_scheduler",
+    "latency_fma"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_random_l1",
+   "level": "l1",
+   "predicted": 0.64,
+   "measured": 0.62388,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_by_2_l1",
+   "level": "l1",
+   "predicted": 0.57857,
+   "measured": 0.58313,
+   "steady": true,
+   "limited_by": "rows",
+   "doubtful_parameters": [
+    "fp_scheduler",
+    "latency_fma"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_by_4_l1",
+   "level": "l1",
+   "predicted": 0.66321,
+   "measured": 0.64607,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_8_l2",
+   "level": "l2",
+   "predicted": 0.32859,
+   "measured": 0.29968,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[write_new_l2]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_l2",
+   "level": "l2",
+   "predicted": 0.33293,
+   "measured": 0.29628,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[write_new_l2]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_random_l2",
+   "level": "l2",
+   "predicted": 0.32859,
+   "measured": 0.29326,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[write_new_l2]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_by_2_l2",
+   "level": "l2",
+   "predicted": 0.33293,
+   "measured": 0.29601,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[write_new_l2]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_by_4_l2",
+   "level": "l2",
+   "predicted": 0.33293,
+   "measured": 0.29798,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[write_new_l2]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_8_mem",
+   "level": "mem",
+   "predicted": 0.07768,
+   "measured": 0.08085,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[random_mem]",
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_mem",
+   "level": "mem",
+   "predicted": 0.07794,
+   "measured": 0.0816,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[random_mem]",
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_random_mem",
+   "level": "mem",
+   "predicted": 0.07768,
+   "measured": 0.08152,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[random_mem]",
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_by_2_mem",
+   "level": "mem",
+   "predicted": 0.07794,
+   "measured": 0.08947,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[random_mem]",
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.spmv.rows_of_64_by_4_mem",
+   "level": "mem",
+   "predicted": 0.07794,
+   "measured": 0.0888,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[random_mem]",
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.stencil.jacobi2d_l1",
+   "level": "l1",
+   "predicted": 1.14284,
+   "measured": 1.05642,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.stencil.jacobi2d_l2",
+   "level": "l2",
+   "predicted": 1.02984,
+   "measured": 0.82285,
+   "steady": false,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.stencil.jacobi2d_mem",
+   "level": "mem",
+   "predicted": 1.03449,
+   "measured": 0.96168,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.stencil.jacobi3d_l1",
+   "level": "l1",
+   "predicted": 0.5564,
+   "measured": 0.54216,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.stencil.jacobi3d_l2",
+   "level": "l2",
+   "predicted": 0.52819,
+   "measured": 0.42682,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.stencil.jacobi3d_mem",
+   "level": "mem",
+   "predicted": 0.49135,
+   "measured": 0.44915,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_1_l1",
+   "level": "l1",
+   "predicted": 0.75525,
+   "measured": 0.87852,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "add_accumulators[1]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_1_l1",
+   "level": "l1",
+   "predicted": 0.54408,
+   "measured": 0.61763,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_2_l1",
+   "level": "l1",
+   "predicted": 1.74186,
+   "measured": 1.99991,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_2_l1",
+   "level": "l1",
+   "predicted": 1.21268,
+   "measured": 1.20028,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_4_l1",
+   "level": "l1",
+   "predicted": 3.13055,
+   "measured": 3.13058,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_4_l1",
+   "level": "l1",
+   "predicted": 2.0,
+   "measured": 1.94723,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_8_l1",
+   "level": "l1",
+   "predicted": 4.0,
+   "measured": 3.9999,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_8_l1",
+   "level": "l1",
+   "predicted": 2.0,
+   "measured": 1.99995,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_12_l1",
+   "level": "l1",
+   "predicted": 4.0,
+   "measured": 3.99992,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_12_l1",
+   "level": "l1",
+   "predicted": 2.0,
+   "measured": 1.99995,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_16_l1",
+   "level": "l1",
+   "predicted": 4.0,
+   "measured": 3.99992,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_16_l1",
+   "level": "l1",
+   "predicted": 2.0,
+   "measured": 1.99996,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_20_l1",
+   "level": "l1",
+   "predicted": 4.0,
+   "measured": 3.9999,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_20_l1",
+   "level": "l1",
+   "predicted": 2.0,
+   "measured": 1.99995,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.axpy_l1",
+   "level": "l1",
+   "predicted": 1.99993,
+   "measured": 1.97802,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.triad_l1",
+   "level": "l1",
+   "predicted": 1.99993,
+   "measured": 1.97785,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_16_l2",
+   "level": "l2",
+   "predicted": 3.05057,
+   "measured": 3.18879,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "streams_l2[1]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_16_l2",
+   "level": "l2",
+   "predicted": 1.54722,
+   "measured": 1.43171,
+   "steady": false,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.axpy_l2",
+   "level": "l2",
+   "predicted": 1.20528,
+   "measured": 1.22344,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[write_back_l2]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.triad_l2",
+   "level": "l2",
+   "predicted": 1.23,
+   "measured": 1.20485,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[write_new_l2]"
+   ]
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.sum_16_mem",
+   "level": "mem",
+   "predicted": 2.70375,
+   "measured": 2.70751,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.dot_16_mem",
+   "level": "mem",
+   "predicted": 1.53869,
+   "measured": 1.64189,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.axpy_mem",
+   "level": "mem",
+   "predicted": 1.18621,
+   "measured": 1.22085,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "P",
+   "kernel": "kernels.vector.triad_mem",
+   "level": "mem",
+   "predicted": 1.17758,
+   "measured": 1.16927,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_new_mem]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.gemm.neon_8x4_l1",
+   "level": "l1",
+   "predicted": 11.99717,
+   "measured": 11.73975,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.gemm.neon_8x4_l2",
+   "level": "l2",
+   "predicted": 11.99717,
+   "measured": 11.62893,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.gemm.neon_8x5_l1",
+   "level": "l1",
+   "predicted": 11.9972,
+   "measured": 11.47144,
+   "steady": false,
+   "limited_by": "fp",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.gemm.neon_8x5_l2",
+   "level": "l2",
+   "predicted": 11.9972,
+   "measured": 11.68006,
+   "steady": true,
+   "limited_by": "fp",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.gemm.neon_8x6_l1",
+   "level": "l1",
+   "predicted": 11.99713,
+   "measured": 11.76192,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.gemm.neon_8x6_l2",
+   "level": "l2",
+   "predicted": 11.99713,
+   "measured": 11.66961,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smegemm.double_16x16_l1",
+   "level": "l1",
+   "predicted": 29.16404,
+   "measured": 29.76961,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": [
+    "rates[sme_store_slices]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smegemm.double_16x16_l2",
+   "level": "l2",
+   "predicted": 29.16404,
+   "measured": 29.80724,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": [
+    "rates[sme_store_slices]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smegemm.double_16x16_far_l2",
+   "level": "l2",
+   "predicted": 29.16404,
+   "measured": 29.01966,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": [
+    "rates[sme_store_slices]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smegemm.double_16x16_deep_l2",
+   "level": "l2",
+   "predicted": 31.24337,
+   "measured": 31.41799,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": [
+    "rates[sme_store_slices]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smegemm.float_32x32_l1",
+   "level": "l1",
+   "predicted": 107.14816,
+   "measured": 109.32086,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": [
+    "rates[sme_store_slices]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smegemm.float_32x32_l2",
+   "level": "l2",
+   "predicted": 107.14816,
+   "measured": 109.2285,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": [
+    "rates[sme_store_slices]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smegemm.float_32x32_far_l2",
+   "level": "l2",
+   "predicted": 107.14816,
+   "measured": 106.72723,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": [
+    "rates[sme_store_slices]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smegemm.float_32x32_deep_l2",
+   "level": "l2",
+   "predicted": 122.0723,
+   "measured": 122.68463,
+   "steady": true,
+   "limited_by": "ZA",
+   "doubtful_parameters": [
+    "rates[sme_store_slices]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smevector.dot_l1",
+   "level": "l1",
+   "predicted": 7.99832,
+   "measured": 7.98273,
+   "steady": false,
+   "limited_by": "sme loads",
+   "doubtful_parameters": [
+    "rates[sme_loads]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smevector.triad_l1",
+   "level": "l1",
+   "predicted": 3.57181,
+   "measured": 3.19644,
+   "steady": false,
+   "limited_by": "sme loads+stores",
+   "doubtful_parameters": [
+    "costs[sme_side_by_side]",
+    "rates[sme_loads]",
+    "rates[sme_store_vectors]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smevector.dot_l2",
+   "level": "l2",
+   "predicted": 7.97906,
+   "measured": 7.98339,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smevector.triad_l2",
+   "level": "l2",
+   "predicted": 1.33988,
+   "measured": 3.55654,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": [
+    "costs[sme_write_new_l2]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smevector.triad_nt_l2",
+   "level": "l2",
+   "predicted": 1.33137,
+   "measured": 1.45207,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smevector.dot_mem",
+   "level": "mem",
+   "predicted": 1.69971,
+   "measured": 1.60589,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[sme_read_mem]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smevector.triad_mem",
+   "level": "mem",
+   "predicted": 0.56287,
+   "measured": 0.88165,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[sme_read_mem]",
+    "costs[sme_write_new_mem]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.smevector.triad_nt_mem",
+   "level": "mem",
+   "predicted": 0.6285,
+   "measured": 0.52967,
+   "steady": false,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[sme_read_mem]",
+    "costs[sme_write_nt_mem]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_4_l1",
+   "level": "l1",
+   "predicted": 0.52104,
+   "measured": 0.55926,
+   "steady": true,
+   "limited_by": "pipeline width",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_8_l1",
+   "level": "l1",
+   "predicted": 0.61523,
+   "measured": 0.60238,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_16_l1",
+   "level": "l1",
+   "predicted": 0.63984,
+   "measured": 0.62614,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_l1",
+   "level": "l1",
+   "predicted": 0.48861,
+   "measured": 0.48989,
+   "steady": true,
+   "limited_by": "rows",
+   "doubtful_parameters": [
+    "fp_scheduler"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_random_l1",
+   "level": "l1",
+   "predicted": 0.60614,
+   "measured": 0.60435,
+   "steady": true,
+   "limited_by": "pipeline width",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_by_2_l1",
+   "level": "l1",
+   "predicted": 0.49176,
+   "measured": 0.48667,
+   "steady": true,
+   "limited_by": "rows",
+   "doubtful_parameters": [
+    "fp_scheduler"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_by_4_l1",
+   "level": "l1",
+   "predicted": 0.65963,
+   "measured": 0.64608,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_8_l2",
+   "level": "l2",
+   "predicted": 0.21683,
+   "measured": 0.24183,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_l2",
+   "level": "l2",
+   "predicted": 0.21995,
+   "measured": 0.24973,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_random_l2",
+   "level": "l2",
+   "predicted": 0.21683,
+   "measured": 0.2405,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_by_2_l2",
+   "level": "l2",
+   "predicted": 0.21995,
+   "measured": 0.25008,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_by_4_l2",
+   "level": "l2",
+   "predicted": 0.21995,
+   "measured": 0.25004,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_8_mem",
+   "level": "mem",
+   "predicted": 0.05985,
+   "measured": 0.05837,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_mem",
+   "level": "mem",
+   "predicted": 0.06013,
+   "measured": 0.05983,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_random_mem",
+   "level": "mem",
+   "predicted": 0.05985,
+   "measured": 0.05822,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_by_2_mem",
+   "level": "mem",
+   "predicted": 0.06013,
+   "measured": 0.05972,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.spmv.rows_of_64_by_4_mem",
+   "level": "mem",
+   "predicted": 0.06013,
+   "measured": 0.0599,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.stencil.jacobi2d_l1",
+   "level": "l1",
+   "predicted": 0.88867,
+   "measured": 0.85338,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.stencil.jacobi2d_l2",
+   "level": "l2",
+   "predicted": 0.6863,
+   "measured": 0.67922,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.stencil.jacobi2d_mem",
+   "level": "mem",
+   "predicted": 0.6803,
+   "measured": 0.68158,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": [
+    "costs[line_mem]",
+    "costs[line_written_mem]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.stencil.jacobi3d_l1",
+   "level": "l1",
+   "predicted": 0.5332,
+   "measured": 0.49192,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.stencil.jacobi3d_l2",
+   "level": "l2",
+   "predicted": 0.43954,
+   "measured": 0.4212,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": [
+    "load_streams[4]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.stencil.jacobi3d_mem",
+   "level": "mem",
+   "predicted": 0.35166,
+   "measured": 0.34613,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": [
+    "costs[line_mem]",
+    "costs[line_written_mem]",
+    "load_streams[4]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_1_l1",
+   "level": "l1",
+   "predicted": 0.77142,
+   "measured": 0.83101,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "add_accumulators[1]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_1_l1",
+   "level": "l1",
+   "predicted": 0.5587,
+   "measured": 0.63545,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_2_l1",
+   "level": "l1",
+   "predicted": 1.94433,
+   "measured": 1.77362,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "add_accumulators[2]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_2_l1",
+   "level": "l1",
+   "predicted": 1.31853,
+   "measured": 1.2594,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": [
+    "fma_accumulators[2]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_4_l1",
+   "level": "l1",
+   "predicted": 3.25316,
+   "measured": 3.2429,
+   "steady": true,
+   "limited_by": "accumulators",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_4_l1",
+   "level": "l1",
+   "predicted": 1.9994,
+   "measured": 1.95777,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_8_l1",
+   "level": "l1",
+   "predicted": 3.9988,
+   "measured": 3.99979,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_8_l1",
+   "level": "l1",
+   "predicted": 1.9994,
+   "measured": 1.99982,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_12_l1",
+   "level": "l1",
+   "predicted": 3.9988,
+   "measured": 3.99955,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_12_l1",
+   "level": "l1",
+   "predicted": 1.9994,
+   "measured": 1.99978,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_16_l1",
+   "level": "l1",
+   "predicted": 3.9988,
+   "measured": 3.99958,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_16_l1",
+   "level": "l1",
+   "predicted": 1.9994,
+   "measured": 1.9998,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_20_l1",
+   "level": "l1",
+   "predicted": 3.9988,
+   "measured": 3.99957,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_20_l1",
+   "level": "l1",
+   "predicted": 1.9994,
+   "measured": 1.99985,
+   "steady": true,
+   "limited_by": "loads",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.axpy_l1",
+   "level": "l1",
+   "predicted": 1.333,
+   "measured": 1.31441,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.triad_l1",
+   "level": "l1",
+   "predicted": 1.333,
+   "measured": 1.31276,
+   "steady": true,
+   "limited_by": "loads+stores",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_16_l2",
+   "level": "l2",
+   "predicted": 1.89419,
+   "measured": 1.93519,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_16_l2",
+   "level": "l2",
+   "predicted": 0.94709,
+   "measured": 0.93869,
+   "steady": false,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.axpy_l2",
+   "level": "l2",
+   "predicted": 0.92313,
+   "measured": 0.91651,
+   "steady": false,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.triad_l2",
+   "level": "l2",
+   "predicted": 0.72837,
+   "measured": 0.67025,
+   "steady": true,
+   "limited_by": "data from L2",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.sum_16_mem",
+   "level": "mem",
+   "predicted": 1.7782,
+   "measured": 1.74323,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.dot_16_mem",
+   "level": "mem",
+   "predicted": 0.93997,
+   "measured": 0.96389,
+   "steady": true,
+   "limited_by": "loads and lines",
+   "doubtful_parameters": [
+    "costs[line_mem]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.axpy_mem",
+   "level": "mem",
+   "predicted": 0.82846,
+   "measured": 0.88448,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": [
+    "costs[write_back_mem]"
+   ]
+  },
+  {
+   "tier": "E",
+   "kernel": "kernels.vector.triad_mem",
+   "level": "mem",
+   "predicted": 0.67874,
+   "measured": 0.73913,
+   "steady": true,
+   "limited_by": "data from memory",
+   "doubtful_parameters": []
+  }
+ ]
+}

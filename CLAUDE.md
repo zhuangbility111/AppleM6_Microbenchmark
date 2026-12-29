@@ -97,7 +97,7 @@ analysis/summarize.py                  # 汇总最近一次运行
 
 不需要 review：文档、试跑、只影响显示的改动、临时探查程序。但探查得出的数字一旦写进文档，就按结论对待。
 
-现状（2026-12-29）：`core/`、全部测试、kernel、`analysis/` 和 `model/` 都经过了代码 review，记录在 `docs/review-log.md`。`results/` 里的 `20261229-020536_mac18-1_framework-check` 早于本规则，不是正式结果。
+现状（2026-12-29）：`core/`、全部测试、kernel、`analysis/` 和 `model/` 都经过了代码 review，结论经过了结论 review，记录在 `docs/review-log.md`。有效的正式结果是提交 `085d266` 的那一轮（`results/20261229-091556` 起），清单在 `docs/results.md` 第 10 节；此前的第一轮（`20261229-051920` 到 `20261229-064356`）已被取代，`20261229-020536_mac18-1_framework-check` 早于本规则。
 
 ## 结果与文档
 

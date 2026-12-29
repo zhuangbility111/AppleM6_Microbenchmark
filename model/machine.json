@@ -1,0 +1,3132 @@
+{
+ "runs": [
+  "20261229-101558_mac18-1_incore",
+  "20261229-101936_mac18-1_sme",
+  "20261229-110752_mac18-1_window",
+  "20261229-091556_mac18-1_memory"
+ ],
+ "tiers": {
+  "S": {
+   "parameters": {
+    "width": {
+     "value": 10.0,
+     "unit": "instr/cycle",
+     "meaning": "pipeline width",
+     "ways": [
+      {
+       "how": "stream of nops",
+       "value": 10.0,
+       "doubtful": []
+      },
+      {
+       "how": "growth of the loop time with its length",
+       "value": 10.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "taken_branches": {
+     "value": 1.0,
+     "unit": "1/cycle",
+     "meaning": "taken branches",
+     "ways": [
+      {
+       "how": "loop of 4 instructions",
+       "value": 1.0,
+       "doubtful": []
+      },
+      {
+       "how": "loop of 6 instructions",
+       "value": 1.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "mispredict": {
+     "value": 13.3496,
+     "unit": "cycles",
+     "meaning": "cost of a mispredicted branch",
+     "ways": [
+      {
+       "how": "random against constant direction",
+       "value": 13.3496,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "int_add": {
+     "value": 7.0884,
+     "unit": "1/cycle",
+     "meaning": "register adds",
+     "ways": [
+      {
+       "how": "independent adds",
+       "value": 7.0884,
+       "doubtful": []
+      },
+      {
+       "how": "best mix with nops",
+       "value": 7.1634,
+       "doubtful": [
+        "incore.int.add_of10_8"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "loads": {
+     "value": 3.0,
+     "unit": "1/cycle",
+     "meaning": "128-bit loads, neighbouring addresses",
+     "ways": [
+      {
+       "how": "128-bit loads",
+       "value": 3.0,
+       "doubtful": []
+      },
+      {
+       "how": "64-bit integer loads",
+       "value": 3.0001,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "stores": {
+     "value": 2.0,
+     "unit": "1/cycle",
+     "meaning": "128-bit stores",
+     "ways": [
+      {
+       "how": "128-bit stores",
+       "value": 2.0,
+       "doubtful": []
+      },
+      {
+       "how": "stores beside FMAs",
+       "value": 2.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "load_pairs": {
+     "value": 1.4999,
+     "unit": "1/cycle",
+     "meaning": "pair loads of two 128-bit vectors",
+     "ways": [
+      {
+       "how": "pair loads",
+       "value": 1.4999,
+       "doubtful": []
+      },
+      {
+       "how": "reading 32 KiB in order",
+       "value": 1.4892,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "store_pairs": {
+     "value": 1.0,
+     "unit": "1/cycle",
+     "meaning": "pair stores of two 128-bit vectors",
+     "ways": [
+      {
+       "how": "pair stores",
+       "value": 1.0,
+       "doubtful": []
+      },
+      {
+       "how": "writing 32 KiB in order",
+       "value": 0.9984,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "memory_ops": {
+     "value": 4.0,
+     "unit": "1/cycle",
+     "meaning": "loads and stores together",
+     "ways": [
+      {
+       "how": "2 loads per store",
+       "value": 4.0,
+       "doubtful": []
+      },
+      {
+       "how": "1 load per store",
+       "value": 4.0,
+       "doubtful": [
+        "incore.mix.ldq1_stq1"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "fp_ops": {
+     "value": 4.0,
+     "unit": "1/cycle",
+     "meaning": "vector floating-point operations",
+     "ways": [
+      {
+       "how": "adds",
+       "value": 4.0,
+       "doubtful": []
+      },
+      {
+       "how": "FMAs with the best number of accumulators",
+       "value": 4.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "fdiv": {
+     "value": 1.0,
+     "unit": "1/cycle",
+     "meaning": "vector divisions",
+     "ways": [
+      {
+       "how": "double precision",
+       "value": 1.0,
+       "doubtful": []
+      },
+      {
+       "how": "single precision",
+       "value": 1.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_load_address": {
+     "value": 3,
+     "unit": "cycles",
+     "meaning": "load to the address of the next load",
+     "ways": [
+      {
+       "how": "random ring in L1",
+       "value": 3,
+       "doubtful": []
+      },
+      {
+       "how": "ring of 32 KiB, all lines",
+       "value": 3.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_load_index": {
+     "value": 4.0,
+     "unit": "cycles",
+     "meaning": "load to a scaled index",
+     "ways": [
+      {
+       "how": "64-bit indices",
+       "value": 4.0,
+       "doubtful": []
+      },
+      {
+       "how": "32-bit indices",
+       "value": 4,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_fadd": {
+     "value": 2.0972,
+     "unit": "cycles",
+     "meaning": "add chain",
+     "ways": [
+      {
+       "how": "vector",
+       "value": 2.0972,
+       "doubtful": []
+      },
+      {
+       "how": "scalar",
+       "value": 2.0972,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_fmul": {
+     "value": 3,
+     "unit": "cycles",
+     "meaning": "multiply chain",
+     "ways": [
+      {
+       "how": "vector",
+       "value": 3,
+       "doubtful": []
+      },
+      {
+       "how": "scalar",
+       "value": 3,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_fma": {
+     "value": 3.0938,
+     "unit": "cycles",
+     "meaning": "FMA chain through the accumulator",
+     "ways": [
+      {
+       "how": "vector, 1 accumulator",
+       "value": 3.0938,
+       "doubtful": []
+      },
+      {
+       "how": "scalar",
+       "value": 3.0694,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "reorder_buffer": {
+     "value": 475.0,
+     "unit": "entries",
+     "meaning": "entries of the reorder buffer",
+     "ways": [
+      {
+       "how": "groups of a load and six nops, one entry each",
+       "value": 475.0,
+       "doubtful": []
+      },
+      {
+       "how": "groups of a load and seven nops, two entries each",
+       "value": 475.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "window": {
+     "value": 1176.0,
+     "unit": "instr",
+     "meaning": "instructions in flight in the best of three mixtures: a lower bound",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 1176.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 1192.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "int_registers": {
+     "value": 404.0,
+     "unit": "entries",
+     "meaning": "integer results in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 404.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 412.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "vector_registers": {
+     "value": 436.0,
+     "unit": "entries",
+     "meaning": "vector results in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 436.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 452.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "load_queue": {
+     "value": 480.0,
+     "unit": "entries",
+     "meaning": "loads in flight behind an unfinished load",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 480.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 484.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "store_queue": {
+     "value": 138.0,
+     "unit": "entries",
+     "meaning": "stores in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 138.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 138.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "flag_registers": {
+     "value": 174.0,
+     "unit": "entries",
+     "meaning": "results of compares in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 174.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 166.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "branches_in_flight": {
+     "value": 194.0,
+     "unit": "entries",
+     "meaning": "branches in flight that are not taken",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 194.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 190.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "taken_in_flight": {
+     "value": 114.0,
+     "unit": "entries",
+     "meaning": "taken branches in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 114.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 114.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "int_scheduler": {
+     "value": 206.0,
+     "unit": "entries",
+     "meaning": "integer operations waiting",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 206.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 200.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "fp_scheduler": {
+     "value": 202.0267,
+     "unit": "entries",
+     "meaning": "floating-point operations waiting",
+     "ways": [
+      {
+       "how": "chains of FMAs",
+       "value": 202.0267,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 268.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "load_scheduler": {
+     "value": 67.0,
+     "unit": "entries",
+     "meaning": "loads waiting for their address",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 67.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 67.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_near_l2": {
+     "value": 12.14,
+     "unit": "cycles",
+     "meaning": "random load from 512 KiB (on S the private L2)",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 12.14,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_l2": {
+     "value": 29.3011,
+     "unit": "cycles",
+     "meaning": "random load from 4 MiB",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 29.3011,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_memory": {
+     "value": 384.077,
+     "unit": "cycles",
+     "meaning": "random load from 64 MiB, at the clock of the tier",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 384.077,
+       "doubtful": [
+        "memory.latency.random_64m"
+       ]
+      },
+      {
+       "how": "base line of the window tests",
+       "value": 408.7975,
+       "doubtful": [
+        "incore.window.fp_miss_16",
+        "incore.window.fp_miss_32",
+        "incore.window.fp_miss_48",
+        "incore.window.int_miss_16",
+        "incore.window.int_miss_32",
+        "incore.window.int_miss_48",
+        "incore.window.nop_miss_16",
+        "incore.window.nop_miss_32",
+        "incore.window.nop_miss_48"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "misses_in_flight": {
+     "value": 31.5359,
+     "unit": "misses",
+     "meaning": "memory accesses that overlap",
+     "ways": [
+      {
+       "how": "latency over time per independent random load",
+       "value": 31.5359,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    }
+   },
+   "l1_bytes": 131072,
+   "costs": {
+    "write_new_l2": {
+     "value": 0.03099,
+     "steady": true
+    },
+    "write_back_l2": {
+     "value": 0.021786,
+     "steady": true
+    },
+    "line_l2": {
+     "value": 0.659533,
+     "steady": true
+    },
+    "line_written_l2": {
+     "value": -0.122368,
+     "steady": true
+    },
+    "sme_read_l2": {
+     "value": 0.003951,
+     "steady": true
+    },
+    "sme_write_new_l2": {
+     "value": 0.011722,
+     "steady": true
+    },
+    "sme_write_nt_l2": {
+     "value": 0.026124,
+     "steady": false
+    },
+    "write_new_mem": {
+     "value": 0.029993,
+     "steady": false
+    },
+    "write_back_mem": {
+     "value": 0.029381,
+     "steady": false
+    },
+    "line_mem": {
+     "value": 0.784512,
+     "steady": true
+    },
+    "line_written_mem": {
+     "value": -0.015514,
+     "steady": true
+    },
+    "sme_read_mem": {
+     "value": 0.030163,
+     "steady": false
+    },
+    "sme_write_new_mem": {
+     "value": 0.092801,
+     "steady": false
+    },
+    "sme_write_nt_mem": {
+     "value": 0.047266,
+     "steady": false
+    },
+    "sme_side_by_side": {
+     "value": 0.788618,
+     "steady": true
+    },
+    "random_l2": {
+     "value": 2.20609,
+     "steady": true
+    },
+    "random_mem": {
+     "value": 8.17261,
+     "steady": true
+    }
+   },
+   "streams_l2": {
+    "1": {
+     "value": 0.035727,
+     "steady": true
+    },
+    "2": {
+     "value": 0.033708,
+     "steady": true
+    },
+    "3": {
+     "value": 0.034286,
+     "steady": true
+    },
+    "4": {
+     "value": 0.034477,
+     "steady": true
+    },
+    "6": {
+     "value": 0.034393,
+     "steady": true
+    },
+    "8": {
+     "value": 0.033929,
+     "steady": true
+    }
+   },
+   "streams_mem": {
+    "1": {
+     "value": 0.044795,
+     "steady": true
+    },
+    "2": {
+     "value": 0.036978,
+     "steady": true
+    },
+    "3": {
+     "value": 0.037523,
+     "steady": true
+    },
+    "4": {
+     "value": 0.037487,
+     "steady": true
+    },
+    "6": {
+     "value": 0.037503,
+     "steady": true
+    },
+    "8": {
+     "value": 0.037419,
+     "steady": true
+    },
+    "10": {
+     "value": 0.037529,
+     "steady": true
+    },
+    "12": {
+     "value": 0.037525,
+     "steady": true
+    },
+    "14": {
+     "value": 0.037386,
+     "steady": true
+    }
+   },
+   "rates": {
+    "fmopa": {
+     "value": 1.0,
+     "steady": true
+    },
+    "sme_loads": {
+     "value": 1.999852,
+     "steady": true
+    },
+    "sme_store_vectors": {
+     "value": 1.000083,
+     "steady": true
+    },
+    "sme_load_slices": {
+     "value": 0.999962,
+     "steady": true
+    },
+    "sme_store_slices": {
+     "value": 0.999962,
+     "steady": true
+    },
+    "sme_fmla": {
+     "value": 0.500035,
+     "steady": true
+    },
+    "sme_fmla_by_vector": {
+     "value": 1.0,
+     "steady": true
+    },
+    "sme_to_za": {
+     "value": 1.0,
+     "steady": true
+    },
+    "sme_from_za": {
+     "value": 0.250068,
+     "steady": true
+    }
+   },
+   "fma_accumulators": {
+    "1": {
+     "value": 0.323224,
+     "steady": true
+    },
+    "2": {
+     "value": 0.630294,
+     "steady": true
+    },
+    "3": {
+     "value": 0.920293,
+     "steady": true
+    },
+    "4": {
+     "value": 1.178442,
+     "steady": true
+    },
+    "5": {
+     "value": 1.443137,
+     "steady": true
+    },
+    "6": {
+     "value": 1.663417,
+     "steady": true
+    },
+    "7": {
+     "value": 1.885444,
+     "steady": true
+    },
+    "8": {
+     "value": 2.065198,
+     "steady": true
+    },
+    "9": {
+     "value": 2.224397,
+     "steady": true
+    },
+    "10": {
+     "value": 2.414537,
+     "steady": true
+    },
+    "11": {
+     "value": 2.658973,
+     "steady": true
+    },
+    "12": {
+     "value": 2.865535,
+     "steady": true
+    },
+    "13": {
+     "value": 2.984442,
+     "steady": true
+    },
+    "14": {
+     "value": 3.196359,
+     "steady": true
+    },
+    "15": {
+     "value": 3.400401,
+     "steady": true
+    },
+    "16": {
+     "value": 3.995924,
+     "steady": true
+    },
+    "18": {
+     "value": 3.999968,
+     "steady": true
+    },
+    "20": {
+     "value": 3.999984,
+     "steady": true
+    },
+    "22": {
+     "value": 3.999968,
+     "steady": true
+    },
+    "24": {
+     "value": 3.904298,
+     "steady": false
+    }
+   },
+   "add_accumulators": {
+    "1": {
+     "value": 0.477594,
+     "steady": true
+    },
+    "2": {
+     "value": 0.920293,
+     "steady": true
+    },
+    "3": {
+     "value": 1.297818,
+     "steady": true
+    },
+    "4": {
+     "value": 1.67463,
+     "steady": true
+    },
+    "5": {
+     "value": 1.932987,
+     "steady": true
+    },
+    "6": {
+     "value": 2.198996,
+     "steady": true
+    },
+    "7": {
+     "value": 2.431126,
+     "steady": true
+    },
+    "8": {
+     "value": 2.620449,
+     "steady": true
+    },
+    "9": {
+     "value": 2.779337,
+     "steady": true
+    },
+    "10": {
+     "value": 3.169542,
+     "steady": true
+    },
+    "11": {
+     "value": 3.522963,
+     "steady": true
+    },
+    "12": {
+     "value": 3.668809,
+     "steady": true
+    },
+    "14": {
+     "value": 3.975653,
+     "steady": true
+    },
+    "16": {
+     "value": 3.999984,
+     "steady": true
+    },
+    "20": {
+     "value": 3.999984,
+     "steady": true
+    }
+   },
+   "load_streams": {
+    "2": {
+     "value": 2.829375,
+     "steady": true
+    },
+    "3": {
+     "value": 2.779716,
+     "steady": true
+    },
+    "4": {
+     "value": 2.729079,
+     "steady": true
+    }
+   },
+   "row_end": {
+    "4": {
+     "value": 0.00497,
+     "steady": false
+    },
+    "8": {
+     "value": 0.00453,
+     "steady": true
+    },
+    "12": {
+     "value": 0.0049,
+     "steady": false
+    },
+    "16": {
+     "value": 3.0042,
+     "steady": false
+    },
+    "24": {
+     "value": 5.0038,
+     "steady": false
+    },
+    "32": {
+     "value": 6.0032,
+     "steady": true
+    },
+    "48": {
+     "value": 5.00435,
+     "steady": false
+    },
+    "64": {
+     "value": 5.00445,
+     "steady": false
+    },
+    "96": {
+     "value": 6.004,
+     "steady": false
+    },
+    "128": {
+     "value": 4.885,
+     "steady": false
+    },
+    "192": {
+     "value": 19.005,
+     "steady": true
+    },
+    "255": {
+     "value": 19.339,
+     "steady": true
+    }
+   },
+   "row_end_random": {
+    "16": {
+     "value": 3.1252,
+     "steady": false
+    },
+    "64": {
+     "value": 2.9375,
+     "steady": false
+    },
+    "256": {
+     "value": 3.0804,
+     "steady": false
+    },
+    "1024": {
+     "value": 3.0635,
+     "steady": true
+    },
+    "4096": {
+     "value": 3.1349,
+     "steady": true
+    },
+    "16384": {
+     "value": 3.44995,
+     "steady": false
+    },
+    "65536": {
+     "value": 11.462,
+     "steady": false
+    }
+   },
+   "slots": {
+    "add": {
+     "value": 1.0,
+     "steady": true
+    },
+    "add_lsl": {
+     "value": 1.0,
+     "steady": true
+    },
+    "fmadd": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldp_d": {
+     "value": 2.0,
+     "steady": true
+    },
+    "ldp_q": {
+     "value": 2.0,
+     "steady": true
+    },
+    "ldr_d_post": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldr_q": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldr_q_post": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldrsw_post": {
+     "value": 2.0,
+     "steady": true
+    },
+    "madd": {
+     "value": 2.0,
+     "steady": true
+    },
+    "stp_q": {
+     "value": 2.0,
+     "steady": true
+    },
+    "str_q": {
+     "value": 1.0,
+     "steady": true
+    }
+   }
+  },
+  "P": {
+   "parameters": {
+    "width": {
+     "value": 6.9999,
+     "unit": "instr/cycle",
+     "meaning": "pipeline width",
+     "ways": [
+      {
+       "how": "stream of nops",
+       "value": 6.9999,
+       "doubtful": []
+      },
+      {
+       "how": "growth of the loop time with its length",
+       "value": 6.9999,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "taken_branches": {
+     "value": 1.0,
+     "unit": "1/cycle",
+     "meaning": "taken branches",
+     "ways": [
+      {
+       "how": "loop of 4 instructions",
+       "value": 1.0,
+       "doubtful": []
+      },
+      {
+       "how": "loop of 6 instructions",
+       "value": 1.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "mispredict": {
+     "value": 14.4304,
+     "unit": "cycles",
+     "meaning": "cost of a mispredicted branch",
+     "ways": [
+      {
+       "how": "random against constant direction",
+       "value": 14.4304,
+       "doubtful": [
+        "incore.branch.follows_random"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "int_add": {
+     "value": 3.9905,
+     "unit": "1/cycle",
+     "meaning": "register adds",
+     "ways": [
+      {
+       "how": "independent adds",
+       "value": 3.9905,
+       "doubtful": []
+      },
+      {
+       "how": "best mix with nops",
+       "value": 3.9902,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "loads": {
+     "value": 2.0,
+     "unit": "1/cycle",
+     "meaning": "128-bit loads, neighbouring addresses",
+     "ways": [
+      {
+       "how": "128-bit loads",
+       "value": 2.0,
+       "doubtful": []
+      },
+      {
+       "how": "64-bit integer loads",
+       "value": 2.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "stores": {
+     "value": 2.0,
+     "unit": "1/cycle",
+     "meaning": "128-bit stores",
+     "ways": [
+      {
+       "how": "128-bit stores",
+       "value": 2.0,
+       "doubtful": []
+      },
+      {
+       "how": "stores beside FMAs",
+       "value": 2.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "load_pairs": {
+     "value": 1.0,
+     "unit": "1/cycle",
+     "meaning": "pair loads of two 128-bit vectors",
+     "ways": [
+      {
+       "how": "pair loads",
+       "value": 1.0,
+       "doubtful": []
+      },
+      {
+       "how": "reading 32 KiB in order",
+       "value": 1.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "store_pairs": {
+     "value": 1.0,
+     "unit": "1/cycle",
+     "meaning": "pair stores of two 128-bit vectors",
+     "ways": [
+      {
+       "how": "pair stores",
+       "value": 1.0,
+       "doubtful": []
+      },
+      {
+       "how": "writing 32 KiB in order",
+       "value": 0.9665,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "memory_ops": {
+     "value": 2.9999,
+     "unit": "1/cycle",
+     "meaning": "loads and stores together",
+     "ways": [
+      {
+       "how": "2 loads per store",
+       "value": 2.9999,
+       "doubtful": []
+      },
+      {
+       "how": "1 load per store",
+       "value": 2.9997,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "fp_ops": {
+     "value": 3.0,
+     "unit": "1/cycle",
+     "meaning": "vector floating-point operations",
+     "ways": [
+      {
+       "how": "adds",
+       "value": 3.0,
+       "doubtful": []
+      },
+      {
+       "how": "FMAs with the best number of accumulators",
+       "value": 3.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "fdiv": {
+     "value": 1.0,
+     "unit": "1/cycle",
+     "meaning": "vector divisions",
+     "ways": [
+      {
+       "how": "double precision",
+       "value": 1.0,
+       "doubtful": []
+      },
+      {
+       "how": "single precision",
+       "value": 1.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_load_address": {
+     "value": 3.0,
+     "unit": "cycles",
+     "meaning": "load to the address of the next load",
+     "ways": [
+      {
+       "how": "random ring in L1",
+       "value": 3.0,
+       "doubtful": []
+      },
+      {
+       "how": "ring of 32 KiB, all lines",
+       "value": 3.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_load_index": {
+     "value": 4.0,
+     "unit": "cycles",
+     "meaning": "load to a scaled index",
+     "ways": [
+      {
+       "how": "64-bit indices",
+       "value": 4.0,
+       "doubtful": []
+      },
+      {
+       "how": "32-bit indices",
+       "value": 4.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_fadd": {
+     "value": 2.6342,
+     "unit": "cycles",
+     "meaning": "add chain",
+     "ways": [
+      {
+       "how": "vector",
+       "value": 2.6342,
+       "doubtful": [
+        "incore.fp.fadd_v_lat"
+       ]
+      },
+      {
+       "how": "scalar",
+       "value": 2.625,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_fmul": {
+     "value": 3.0,
+     "unit": "cycles",
+     "meaning": "multiply chain",
+     "ways": [
+      {
+       "how": "vector",
+       "value": 3.0,
+       "doubtful": []
+      },
+      {
+       "how": "scalar",
+       "value": 3.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_fma": {
+     "value": 3.6759,
+     "unit": "cycles",
+     "meaning": "FMA chain through the accumulator",
+     "ways": [
+      {
+       "how": "vector, 1 accumulator",
+       "value": 3.6759,
+       "doubtful": []
+      },
+      {
+       "how": "scalar",
+       "value": 3.6296,
+       "doubtful": [
+        "incore.fp.fmadd_d_a_lat"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "reorder_buffer": {
+     "value": 217.0,
+     "unit": "entries",
+     "meaning": "entries of the reorder buffer",
+     "ways": [
+      {
+       "how": "groups of a load and six nops, one entry each",
+       "value": 217.0,
+       "doubtful": []
+      },
+      {
+       "how": "groups of a load and seven nops, two entries each",
+       "value": 218.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "window": {
+     "value": 648.0,
+     "unit": "instr",
+     "meaning": "instructions in flight in the best of three mixtures: a lower bound",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 648.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 664.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "int_registers": {
+     "value": 214.0,
+     "unit": "entries",
+     "meaning": "integer results in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 214.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 218.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "vector_registers": {
+     "value": 332.0,
+     "unit": "entries",
+     "meaning": "vector results in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 332.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 340.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "load_queue": {
+     "value": 220.0,
+     "unit": "entries",
+     "meaning": "loads in flight behind an unfinished load",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 220.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 220.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "store_queue": {
+     "value": 102.0,
+     "unit": "entries",
+     "meaning": "stores in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 102.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 102.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "flag_registers": {
+     "value": 174.0,
+     "unit": "entries",
+     "meaning": "results of compares in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 174.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 168.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "branches_in_flight": {
+     "value": 122.0,
+     "unit": "entries",
+     "meaning": "branches in flight that are not taken",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 122.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 122.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "taken_in_flight": {
+     "value": 58.0,
+     "unit": "entries",
+     "meaning": "taken branches in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 58.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 58.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "int_scheduler": {
+     "value": 114.0,
+     "unit": "entries",
+     "meaning": "integer operations waiting",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 114.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 110.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "fp_scheduler": {
+     "value": 110.7447,
+     "unit": "entries",
+     "meaning": "floating-point operations waiting",
+     "ways": [
+      {
+       "how": "chains of FMAs",
+       "value": 110.7447,
+       "doubtful": [
+        "incore.fp.fmadd_d_a_lat"
+       ]
+      },
+      {
+       "how": "behind cache misses",
+       "value": 122.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "load_scheduler": {
+     "value": 49.0,
+     "unit": "entries",
+     "meaning": "loads waiting for their address",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 49.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 49.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_near_l2": {
+     "value": 27.0427,
+     "unit": "cycles",
+     "meaning": "random load from 512 KiB (on S the private L2)",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 27.0427,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_l2": {
+     "value": 30.2172,
+     "unit": "cycles",
+     "meaning": "random load from 4 MiB",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 30.2172,
+       "doubtful": [
+        "memory.latency.random_4m"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_memory": {
+     "value": 392.543,
+     "unit": "cycles",
+     "meaning": "random load from 64 MiB, at the clock of the tier",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 392.543,
+       "doubtful": []
+      },
+      {
+       "how": "base line of the window tests",
+       "value": 399.18,
+       "doubtful": [
+        "incore.window.fp_miss_32",
+        "incore.window.fp_miss_48",
+        "incore.window.int_miss_16",
+        "incore.window.int_miss_32",
+        "incore.window.int_miss_48",
+        "incore.window.nop_miss_16",
+        "incore.window.nop_miss_32",
+        "incore.window.nop_miss_48"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "misses_in_flight": {
+     "value": 27.257,
+     "unit": "misses",
+     "meaning": "memory accesses that overlap",
+     "ways": [
+      {
+       "how": "latency over time per independent random load",
+       "value": 27.257,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    }
+   },
+   "l1_bytes": 65536,
+   "costs": {
+    "write_new_l2": {
+     "value": 0.02634,
+     "steady": false
+    },
+    "write_back_l2": {
+     "value": 0.028424,
+     "steady": false
+    },
+    "line_l2": {
+     "value": 1.17056,
+     "steady": true
+    },
+    "line_written_l2": {
+     "value": 0.365568,
+     "steady": true
+    },
+    "sme_read_l2": {
+     "value": 0.003955,
+     "steady": true
+    },
+    "sme_write_new_l2": {
+     "value": 0.011717,
+     "steady": true
+    },
+    "sme_write_nt_l2": {
+     "value": 0.040741,
+     "steady": false
+    },
+    "write_new_mem": {
+     "value": 0.03006,
+     "steady": false
+    },
+    "write_back_mem": {
+     "value": 0.029288,
+     "steady": true
+    },
+    "line_mem": {
+     "value": 1.199232,
+     "steady": true
+    },
+    "line_written_mem": {
+     "value": 0.267008,
+     "steady": true
+    },
+    "sme_read_mem": {
+     "value": 0.030258,
+     "steady": true
+    },
+    "sme_write_new_mem": {
+     "value": 0.091743,
+     "steady": false
+    },
+    "sme_write_nt_mem": {
+     "value": 0.047386,
+     "steady": false
+    },
+    "sme_side_by_side": {
+     "value": 0.788725,
+     "steady": true
+    },
+    "random_l2": {
+     "value": 2.54367,
+     "steady": true
+    },
+    "random_mem": {
+     "value": 12.3705,
+     "steady": false
+    }
+   },
+   "streams_l2": {
+    "1": {
+     "value": 0.040976,
+     "steady": false
+    },
+    "2": {
+     "value": 0.037643,
+     "steady": true
+    },
+    "3": {
+     "value": 0.037862,
+     "steady": true
+    },
+    "4": {
+     "value": 0.03717,
+     "steady": true
+    },
+    "6": {
+     "value": 0.039226,
+     "steady": true
+    },
+    "8": {
+     "value": 0.048958,
+     "steady": true
+    }
+   },
+   "streams_mem": {
+    "1": {
+     "value": 0.046232,
+     "steady": true
+    },
+    "2": {
+     "value": 0.038045,
+     "steady": true
+    },
+    "3": {
+     "value": 0.037786,
+     "steady": true
+    },
+    "4": {
+     "value": 0.041025,
+     "steady": false
+    },
+    "6": {
+     "value": 0.039013,
+     "steady": true
+    },
+    "8": {
+     "value": 0.048927,
+     "steady": true
+    },
+    "10": {
+     "value": 0.044692,
+     "steady": false
+    },
+    "12": {
+     "value": 0.043692,
+     "steady": true
+    },
+    "14": {
+     "value": 0.047058,
+     "steady": false
+    }
+   },
+   "rates": {
+    "fmopa": {
+     "value": 0.99997,
+     "steady": true
+    },
+    "sme_loads": {
+     "value": 1.999792,
+     "steady": true
+    },
+    "sme_store_vectors": {
+     "value": 1.000006,
+     "steady": true
+    },
+    "sme_load_slices": {
+     "value": 0.999936,
+     "steady": true
+    },
+    "sme_store_slices": {
+     "value": 0.99991,
+     "steady": true
+    },
+    "sme_fmla": {
+     "value": 0.500008,
+     "steady": true
+    },
+    "sme_fmla_by_vector": {
+     "value": 0.99997,
+     "steady": true
+    },
+    "sme_to_za": {
+     "value": 0.99997,
+     "steady": true
+    },
+    "sme_from_za": {
+     "value": 0.250034,
+     "steady": true
+    }
+   },
+   "fma_accumulators": {
+    "1": {
+     "value": 0.27204,
+     "steady": true
+    },
+    "2": {
+     "value": 0.60634,
+     "steady": true
+    },
+    "3": {
+     "value": 0.861735,
+     "steady": false
+    },
+    "4": {
+     "value": 1.149953,
+     "steady": true
+    },
+    "5": {
+     "value": 1.414631,
+     "steady": true
+    },
+    "6": {
+     "value": 1.672154,
+     "steady": false
+    },
+    "7": {
+     "value": 1.920211,
+     "steady": true
+    },
+    "8": {
+     "value": 2.15733,
+     "steady": true
+    },
+    "9": {
+     "value": 2.384069,
+     "steady": false
+    },
+    "10": {
+     "value": 2.597578,
+     "steady": true
+    },
+    "11": {
+     "value": 2.793476,
+     "steady": true
+    },
+    "12": {
+     "value": 2.979667,
+     "steady": false
+    },
+    "13": {
+     "value": 2.999967,
+     "steady": true
+    },
+    "14": {
+     "value": 2.99994,
+     "steady": true
+    },
+    "15": {
+     "value": 2.999976,
+     "steady": true
+    },
+    "16": {
+     "value": 2.932474,
+     "steady": false
+    },
+    "18": {
+     "value": 2.990623,
+     "steady": false
+    },
+    "20": {
+     "value": 2.884463,
+     "steady": false
+    },
+    "22": {
+     "value": 2.880466,
+     "steady": true
+    },
+    "24": {
+     "value": 2.894574,
+     "steady": true
+    }
+   },
+   "add_accumulators": {
+    "1": {
+     "value": 0.377624,
+     "steady": false
+    },
+    "2": {
+     "value": 0.870928,
+     "steady": true
+    },
+    "3": {
+     "value": 1.211553,
+     "steady": false
+    },
+    "4": {
+     "value": 1.565276,
+     "steady": true
+    },
+    "5": {
+     "value": 1.898567,
+     "steady": true
+    },
+    "6": {
+     "value": 2.207233,
+     "steady": false
+    },
+    "7": {
+     "value": 2.489259,
+     "steady": true
+    },
+    "8": {
+     "value": 2.745578,
+     "steady": true
+    },
+    "9": {
+     "value": 2.989032,
+     "steady": false
+    },
+    "10": {
+     "value": 2.999769,
+     "steady": true
+    },
+    "11": {
+     "value": 2.999976,
+     "steady": true
+    },
+    "12": {
+     "value": 2.994559,
+     "steady": true
+    },
+    "14": {
+     "value": 2.999976,
+     "steady": true
+    },
+    "16": {
+     "value": 2.999976,
+     "steady": false
+    },
+    "20": {
+     "value": 2.999976,
+     "steady": true
+    }
+   },
+   "load_streams": {
+    "2": {
+     "value": 1.999964,
+     "steady": true
+    },
+    "3": {
+     "value": 1.842401,
+     "steady": false
+    },
+    "4": {
+     "value": 1.80831,
+     "steady": true
+    }
+   },
+   "row_end": {
+    "4": {
+     "value": 0.00508,
+     "steady": true
+    },
+    "8": {
+     "value": 0.00455,
+     "steady": true
+    },
+    "12": {
+     "value": 0.005,
+     "steady": true
+    },
+    "16": {
+     "value": 3.5036,
+     "steady": false
+    },
+    "24": {
+     "value": 6.004,
+     "steady": false
+    },
+    "32": {
+     "value": 5.0043,
+     "steady": false
+    },
+    "48": {
+     "value": 5.0045,
+     "steady": false
+    },
+    "64": {
+     "value": 6.0044,
+     "steady": false
+    },
+    "96": {
+     "value": 21.5075,
+     "steady": false
+    },
+    "128": {
+     "value": 6.007,
+     "steady": true
+    },
+    "192": {
+     "value": 20.009,
+     "steady": true
+    },
+    "255": {
+     "value": 19.349,
+     "steady": true
+    }
+   },
+   "row_end_random": {
+    "16": {
+     "value": 3.6251,
+     "steady": false
+    },
+    "64": {
+     "value": 2.9219,
+     "steady": true
+    },
+    "256": {
+     "value": 3.1368,
+     "steady": false
+    },
+    "1024": {
+     "value": 3.0548,
+     "steady": true
+    },
+    "4096": {
+     "value": 3.2742,
+     "steady": false
+    },
+    "16384": {
+     "value": 10.05755,
+     "steady": false
+    },
+    "65536": {
+     "value": 16.0567,
+     "steady": false
+    }
+   },
+   "slots": {
+    "add": {
+     "value": 1.0,
+     "steady": true
+    },
+    "add_lsl": {
+     "value": 1.0,
+     "steady": true
+    },
+    "fmadd": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldp_d": {
+     "value": 2.0,
+     "steady": true
+    },
+    "ldp_q": {
+     "value": 2.0,
+     "steady": true
+    },
+    "ldr_d_post": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldr_q": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldr_q_post": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldrsw_post": {
+     "value": 2.0,
+     "steady": true
+    },
+    "madd": {
+     "value": 2.0,
+     "steady": true
+    },
+    "stp_q": {
+     "value": 2.0,
+     "steady": true
+    },
+    "str_q": {
+     "value": 1.0,
+     "steady": true
+    }
+   }
+  },
+  "E": {
+   "parameters": {
+    "width": {
+     "value": 5.9987,
+     "unit": "instr/cycle",
+     "meaning": "pipeline width",
+     "ways": [
+      {
+       "how": "stream of nops",
+       "value": 5.9987,
+       "doubtful": []
+      },
+      {
+       "how": "growth of the loop time with its length",
+       "value": 5.9987,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "taken_branches": {
+     "value": 0.9997,
+     "unit": "1/cycle",
+     "meaning": "taken branches",
+     "ways": [
+      {
+       "how": "loop of 4 instructions",
+       "value": 0.9997,
+       "doubtful": []
+      },
+      {
+       "how": "loop of 6 instructions",
+       "value": 0.9997,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "mispredict": {
+     "value": 13.5488,
+     "unit": "cycles",
+     "meaning": "cost of a mispredicted branch",
+     "ways": [
+      {
+       "how": "random against constant direction",
+       "value": 13.5488,
+       "doubtful": [
+        "incore.branch.follows_random"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "int_add": {
+     "value": 3.9908,
+     "unit": "1/cycle",
+     "meaning": "register adds",
+     "ways": [
+      {
+       "how": "independent adds",
+       "value": 3.9908,
+       "doubtful": []
+      },
+      {
+       "how": "best mix with nops",
+       "value": 3.9891,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "loads": {
+     "value": 1.9993,
+     "unit": "1/cycle",
+     "meaning": "128-bit loads, neighbouring addresses",
+     "ways": [
+      {
+       "how": "128-bit loads",
+       "value": 1.9993,
+       "doubtful": []
+      },
+      {
+       "how": "64-bit integer loads",
+       "value": 1.9994,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "stores": {
+     "value": 0.9998,
+     "unit": "1/cycle",
+     "meaning": "128-bit stores",
+     "ways": [
+      {
+       "how": "128-bit stores",
+       "value": 0.9998,
+       "doubtful": []
+      },
+      {
+       "how": "stores beside FMAs",
+       "value": 0.9998,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "load_pairs": {
+     "value": 0.9997,
+     "unit": "1/cycle",
+     "meaning": "pair loads of two 128-bit vectors",
+     "ways": [
+      {
+       "how": "pair loads",
+       "value": 0.9997,
+       "doubtful": []
+      },
+      {
+       "how": "reading 32 KiB in order",
+       "value": 0.9883,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "store_pairs": {
+     "value": 0.9998,
+     "unit": "1/cycle",
+     "meaning": "pair stores of two 128-bit vectors",
+     "ways": [
+      {
+       "how": "pair stores",
+       "value": 0.9998,
+       "doubtful": []
+      },
+      {
+       "how": "writing 32 KiB in order",
+       "value": 1.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "memory_ops": {
+     "value": 1.9995,
+     "unit": "1/cycle",
+     "meaning": "loads and stores together",
+     "ways": [
+      {
+       "how": "2 loads per store",
+       "value": 1.9995,
+       "doubtful": []
+      },
+      {
+       "how": "1 load per store",
+       "value": 1.9994,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "fp_ops": {
+     "value": 2.9993,
+     "unit": "1/cycle",
+     "meaning": "vector floating-point operations",
+     "ways": [
+      {
+       "how": "adds",
+       "value": 2.9993,
+       "doubtful": []
+      },
+      {
+       "how": "FMAs with the best number of accumulators",
+       "value": 2.9993,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "fdiv": {
+     "value": 0.4999,
+     "unit": "1/cycle",
+     "meaning": "vector divisions",
+     "ways": [
+      {
+       "how": "double precision",
+       "value": 0.4999,
+       "doubtful": []
+      },
+      {
+       "how": "single precision",
+       "value": 0.4999,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_load_address": {
+     "value": 3.0009,
+     "unit": "cycles",
+     "meaning": "load to the address of the next load",
+     "ways": [
+      {
+       "how": "random ring in L1",
+       "value": 3.0009,
+       "doubtful": []
+      },
+      {
+       "how": "ring of 32 KiB, all lines",
+       "value": 3.0003,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_load_index": {
+     "value": 4.0009,
+     "unit": "cycles",
+     "meaning": "load to a scaled index",
+     "ways": [
+      {
+       "how": "64-bit indices",
+       "value": 4.0009,
+       "doubtful": []
+      },
+      {
+       "how": "32-bit indices",
+       "value": 4.001,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_fadd": {
+     "value": 2.5351,
+     "unit": "cycles",
+     "meaning": "add chain",
+     "ways": [
+      {
+       "how": "vector",
+       "value": 2.5351,
+       "doubtful": [
+        "incore.fp.fadd_v_lat"
+       ]
+      },
+      {
+       "how": "scalar",
+       "value": 2.5005,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_fmul": {
+     "value": 3.5307,
+     "unit": "cycles",
+     "meaning": "multiply chain",
+     "ways": [
+      {
+       "how": "vector",
+       "value": 3.5307,
+       "doubtful": [
+        "incore.fp.fmul_v_lat"
+       ]
+      },
+      {
+       "how": "scalar",
+       "value": 3.5835,
+       "doubtful": [
+        "incore.fp.fmul_d_lat"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_fma": {
+     "value": 3.5797,
+     "unit": "cycles",
+     "meaning": "FMA chain through the accumulator",
+     "ways": [
+      {
+       "how": "vector, 1 accumulator",
+       "value": 3.5797,
+       "doubtful": []
+      },
+      {
+       "how": "scalar",
+       "value": 3.5459,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "reorder_buffer": {
+     "value": 150.0,
+     "unit": "entries",
+     "meaning": "entries of the reorder buffer",
+     "ways": [
+      {
+       "how": "groups of a load and six nops, one entry each",
+       "value": 150.0,
+       "doubtful": []
+      },
+      {
+       "how": "groups of a load and seven nops, two entries each",
+       "value": 150.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "window": {
+     "value": 344.0,
+     "unit": "instr",
+     "meaning": "instructions in flight in the best of three mixtures: a lower bound",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 344.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 356.0,
+       "doubtful": [
+        "incore.window.mixed2_miss_*"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "int_registers": {
+     "value": 182.0,
+     "unit": "entries",
+     "meaning": "integer results in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 182.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 186.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "vector_registers": {
+     "value": 192.0,
+     "unit": "entries",
+     "meaning": "vector results in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 192.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 206.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "load_queue": {
+     "value": 62.0,
+     "unit": "entries",
+     "meaning": "loads in flight behind an unfinished load",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 62.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 62.0,
+       "doubtful": [
+        "incore.window.load_miss_*"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "store_queue": {
+     "value": 110.0,
+     "unit": "entries",
+     "meaning": "stores in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 110.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 114.0,
+       "doubtful": [
+        "incore.window.store_miss_*"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "flag_registers": {
+     "value": 70.0,
+     "unit": "entries",
+     "meaning": "results of compares in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 70.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 76.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "branches_in_flight": {
+     "value": 79.0,
+     "unit": "entries",
+     "meaning": "branches in flight that are not taken",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 79.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 73.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "taken_in_flight": {
+     "value": 54.0,
+     "unit": "entries",
+     "meaning": "taken branches in flight",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 54.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 54.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "int_scheduler": {
+     "value": 67.0,
+     "unit": "entries",
+     "meaning": "integer operations waiting",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 67.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 67.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "fp_scheduler": {
+     "value": 59.6724,
+     "unit": "entries",
+     "meaning": "floating-point operations waiting",
+     "ways": [
+      {
+       "how": "chains of FMAs",
+       "value": 59.6724,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 60.0,
+       "doubtful": [
+        "incore.window.wait_fp_miss_*"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "load_scheduler": {
+     "value": 23.0,
+     "unit": "entries",
+     "meaning": "loads waiting for their address",
+     "ways": [
+      {
+       "how": "behind late loads",
+       "value": 23.0,
+       "doubtful": []
+      },
+      {
+       "how": "behind cache misses",
+       "value": 25.0,
+       "doubtful": []
+      }
+     ],
+     "corroborated": true
+    },
+    "latency_near_l2": {
+     "value": 15.9543,
+     "unit": "cycles",
+     "meaning": "random load from 512 KiB (on S the private L2)",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 15.9543,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_l2": {
+     "value": 17.5382,
+     "unit": "cycles",
+     "meaning": "random load from 4 MiB",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 17.5382,
+       "doubtful": [
+        "memory.latency.random_4m"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "latency_memory": {
+     "value": 261.246,
+     "unit": "cycles",
+     "meaning": "random load from 64 MiB, at the clock of the tier",
+     "ways": [
+      {
+       "how": "ring over all lines",
+       "value": 261.246,
+       "doubtful": []
+      },
+      {
+       "how": "base line of the window tests",
+       "value": 276.017,
+       "doubtful": [
+        "incore.window.fp_miss_32",
+        "incore.window.int_miss_16",
+        "incore.window.int_miss_48",
+        "incore.window.nop_miss_32",
+        "incore.window.nop_miss_48"
+       ]
+      }
+     ],
+     "corroborated": false
+    },
+    "misses_in_flight": {
+     "value": 23.1921,
+     "unit": "misses",
+     "meaning": "memory accesses that overlap",
+     "ways": [
+      {
+       "how": "latency over time per independent random load",
+       "value": 23.1921,
+       "doubtful": []
+      }
+     ],
+     "corroborated": false
+    }
+   },
+   "l1_bytes": 98304,
+   "costs": {
+    "write_new_l2": {
+     "value": 0.042619,
+     "steady": true
+    },
+    "write_back_l2": {
+     "value": 0.006413,
+     "steady": true
+    },
+    "line_l2": {
+     "value": 4.445696,
+     "steady": true
+    },
+    "line_written_l2": {
+     "value": 4.861824,
+     "steady": true
+    },
+    "sme_read_l2": {
+     "value": 0.007833,
+     "steady": true
+    },
+    "sme_write_new_l2": {
+     "value": 0.077626,
+     "steady": false
+    },
+    "sme_write_nt_l2": {
+     "value": 0.078222,
+     "steady": true
+    },
+    "write_new_mem": {
+     "value": 0.054977,
+     "steady": true
+    },
+    "write_back_mem": {
+     "value": 0.021695,
+     "steady": false
+    },
+    "line_mem": {
+     "value": 4.509696,
+     "steady": false
+    },
+    "line_written_mem": {
+     "value": 5.003136,
+     "steady": false
+    },
+    "sme_read_mem": {
+     "value": 0.036771,
+     "steady": false
+    },
+    "sme_write_new_mem": {
+     "value": 0.148535,
+     "steady": false
+    },
+    "sme_write_nt_mem": {
+     "value": 0.125344,
+     "steady": false
+    },
+    "sme_side_by_side": {
+     "value": 1.057494,
+     "steady": false
+    },
+    "random_l2": {
+     "value": 3.7628,
+     "steady": true
+    },
+    "random_mem": {
+     "value": 15.8499,
+     "steady": true
+    }
+   },
+   "streams_l2": {
+    "1": {
+     "value": 0.064736,
+     "steady": true
+    },
+    "2": {
+     "value": 0.064498,
+     "steady": true
+    },
+    "3": {
+     "value": 0.064521,
+     "steady": true
+    },
+    "4": {
+     "value": 0.064585,
+     "steady": true
+    },
+    "6": {
+     "value": 0.064563,
+     "steady": true
+    },
+    "8": {
+     "value": 0.064623,
+     "steady": true
+    }
+   },
+   "streams_mem": {
+    "1": {
+     "value": 0.070296,
+     "steady": true
+    },
+    "2": {
+     "value": 0.064594,
+     "steady": true
+    },
+    "3": {
+     "value": 0.064209,
+     "steady": true
+    },
+    "4": {
+     "value": 0.066776,
+     "steady": true
+    },
+    "6": {
+     "value": 0.064136,
+     "steady": true
+    },
+    "8": {
+     "value": 0.064208,
+     "steady": true
+    },
+    "10": {
+     "value": 0.064187,
+     "steady": true
+    },
+    "12": {
+     "value": 0.064215,
+     "steady": true
+    },
+    "14": {
+     "value": 0.064303,
+     "steady": true
+    }
+   },
+   "rates": {
+    "fmopa": {
+     "value": 0.250031,
+     "steady": true
+    },
+    "sme_loads": {
+     "value": 0.99979,
+     "steady": false
+    },
+    "sme_store_vectors": {
+     "value": 0.894631,
+     "steady": false
+    },
+    "sme_load_slices": {
+     "value": 0.250003,
+     "steady": true
+    },
+    "sme_store_slices": {
+     "value": 0.448138,
+     "steady": false
+    },
+    "sme_fmla": {
+     "value": 0.499998,
+     "steady": true
+    },
+    "sme_fmla_by_vector": {
+     "value": 0.499995,
+     "steady": true
+    },
+    "sme_to_za": {
+     "value": 0.500003,
+     "steady": true
+    },
+    "sme_from_za": {
+     "value": 0.250003,
+     "steady": true
+    }
+   },
+   "fma_accumulators": {
+    "1": {
+     "value": 0.27935,
+     "steady": true
+    },
+    "2": {
+     "value": 0.659265,
+     "steady": false
+    },
+    "3": {
+     "value": 0.999775,
+     "steady": false
+    },
+    "4": {
+     "value": 1.190038,
+     "steady": true
+    },
+    "5": {
+     "value": 1.452732,
+     "steady": true
+    },
+    "6": {
+     "value": 1.765206,
+     "steady": false
+    },
+    "7": {
+     "value": 1.954797,
+     "steady": true
+    },
+    "8": {
+     "value": 2.180997,
+     "steady": true
+    },
+    "9": {
+     "value": 2.801489,
+     "steady": false
+    },
+    "10": {
+     "value": 2.594458,
+     "steady": true
+    },
+    "11": {
+     "value": 2.807254,
+     "steady": true
+    },
+    "12": {
+     "value": 2.999301,
+     "steady": true
+    },
+    "13": {
+     "value": 2.999328,
+     "steady": true
+    },
+    "14": {
+     "value": 2.999292,
+     "steady": true
+    },
+    "15": {
+     "value": 2.99931,
+     "steady": true
+    },
+    "16": {
+     "value": 2.999292,
+     "steady": true
+    },
+    "18": {
+     "value": 2.99931,
+     "steady": true
+    },
+    "20": {
+     "value": 2.999301,
+     "steady": true
+    },
+    "22": {
+     "value": 2.999283,
+     "steady": true
+    },
+    "24": {
+     "value": 2.999283,
+     "steady": true
+    }
+   },
+   "add_accumulators": {
+    "1": {
+     "value": 0.385711,
+     "steady": false
+    },
+    "2": {
+     "value": 0.972167,
+     "steady": false
+    },
+    "3": {
+     "value": 1.332596,
+     "steady": false
+    },
+    "4": {
+     "value": 1.626582,
+     "steady": true
+    },
+    "5": {
+     "value": 1.957514,
+     "steady": true
+    },
+    "6": {
+     "value": 2.986314,
+     "steady": false
+    },
+    "7": {
+     "value": 2.481297,
+     "steady": true
+    },
+    "8": {
+     "value": 2.828558,
+     "steady": true
+    },
+    "9": {
+     "value": 2.999292,
+     "steady": true
+    },
+    "10": {
+     "value": 2.99931,
+     "steady": true
+    },
+    "11": {
+     "value": 2.999283,
+     "steady": true
+    },
+    "12": {
+     "value": 2.99931,
+     "steady": true
+    },
+    "14": {
+     "value": 2.999283,
+     "steady": true
+    },
+    "16": {
+     "value": 2.999319,
+     "steady": true
+    },
+    "20": {
+     "value": 2.999301,
+     "steady": true
+    }
+   },
+   "load_streams": {
+    "2": {
+     "value": 1.99908,
+     "steady": true
+    },
+    "3": {
+     "value": 1.979732,
+     "steady": false
+    },
+    "4": {
+     "value": 1.919168,
+     "steady": false
+    }
+   },
+   "row_end": {
+    "4": {
+     "value": 2.00511,
+     "steady": true
+    },
+    "8": {
+     "value": 2.0061,
+     "steady": false
+    },
+    "12": {
+     "value": 2.0077,
+     "steady": false
+    },
+    "16": {
+     "value": 2.5132,
+     "steady": false
+    },
+    "24": {
+     "value": 4.01095,
+     "steady": false
+    },
+    "32": {
+     "value": 4.0128,
+     "steady": false
+    },
+    "48": {
+     "value": 4.01815,
+     "steady": false
+    },
+    "64": {
+     "value": 4.0257,
+     "steady": true
+    },
+    "96": {
+     "value": 4.034,
+     "steady": true
+    },
+    "128": {
+     "value": 19.05,
+     "steady": true
+    },
+    "192": {
+     "value": 26.091,
+     "steady": true
+    },
+    "255": {
+     "value": 28.451,
+     "steady": true
+    }
+   },
+   "row_end_random": {
+    "16": {
+     "value": 2.56565,
+     "steady": false
+    },
+    "64": {
+     "value": 2.85495,
+     "steady": true
+    },
+    "256": {
+     "value": 3.0294,
+     "steady": false
+    },
+    "1024": {
+     "value": 3.0309,
+     "steady": false
+    },
+    "4096": {
+     "value": 3.6028,
+     "steady": false
+    },
+    "16384": {
+     "value": 10.1054,
+     "steady": false
+    },
+    "65536": {
+     "value": 15.2089,
+     "steady": false
+    }
+   },
+   "slots": {
+    "add": {
+     "value": 1.0,
+     "steady": true
+    },
+    "add_lsl": {
+     "value": 1.0,
+     "steady": true
+    },
+    "fmadd": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldp_d": {
+     "value": 2.0,
+     "steady": true
+    },
+    "ldp_q": {
+     "value": 2.0,
+     "steady": true
+    },
+    "ldr_d_post": {
+     "value": 2.0,
+     "steady": true
+    },
+    "ldr_q": {
+     "value": 1.0,
+     "steady": true
+    },
+    "ldr_q_post": {
+     "value": 2.0,
+     "steady": true
+    },
+    "ldrsw_post": {
+     "value": 2.0,
+     "steady": true
+    },
+    "madd": {
+     "value": 1.0,
+     "steady": true
+    },
+    "stp_q": {
+     "value": 2.0,
+     "steady": true
+    },
+    "str_q": {
+     "value": 1.0,
+     "steady": true
+    }
+   }
+  }
+ }
+}
